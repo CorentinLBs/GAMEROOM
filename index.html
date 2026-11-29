@@ -1,0 +1,628 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>GAME ROOM</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{ink:{950:'#07081a',900:'#0b0d24',800:'#12152f'},v:'#8b5cf6',e:'#3b82f6',c:'#22d3ee'},fontFamily:{sans:['"Space Grotesk"','system-ui','sans-serif']}}}}
+</script>
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{background:#07081a;color:#f1f5f9;font-family:'Space Grotesk',system-ui,sans-serif;margin:0}
+.card{border-radius:1.5rem;border:1px solid rgba(255,255,255,.1);background:rgba(18,21,47,.75);backdrop-filter:blur(16px)}
+.grad{background:linear-gradient(90deg,#8b5cf6,#3b82f6,#22d3ee)}
+.tg{background:linear-gradient(90deg,#8b5cf6,#3b82f6,#22d3ee);-webkit-background-clip:text;background-clip:text;color:transparent}
+.glow{box-shadow:0 0 40px -8px rgba(139,92,246,.55)}.glowc{box-shadow:0 0 40px -8px rgba(34,211,238,.5)}
+.inp{width:100%;border-radius:1rem;border:1px solid rgba(255,255,255,.1);background:#0b0d24;padding:1rem 1.25rem;font-size:1.125rem;color:#fff;outline:none}
+.inp:focus{border-color:rgba(34,211,238,.7)}
+@keyframes fl{50%{transform:translateY(-8px)}}@keyframes pop{from{opacity:0;transform:scale(.88)}}
+.fl{animation:fl 5s ease-in-out infinite}
+.pop{animation:pop .35s ease-out both}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.24.7/babel.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script type="text/babel" data-presets="react">
+const {useState,useEffect,useRef}=React;
+const SB_URL='https://zmtxukzknatnhxkwvbmo.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InptdHh1a3prbmF0bmh4a3d2Ym1vIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU5NTU3MTQsImV4cCI6MjExMTUzMTcxNH0.93E5bFVzhXag_w3KPq0-mNSJx8llvruZKONWaj3b_sY';
+let sb=null;try{sb=window.supabase.createClient(SB_URL,SB_KEY)}catch(e){}
+const MIN=4,MAX=8;
+const AV=[["fox","🦊","#f97316","#8b5cf6"],["robot","🤖","#22d3ee","#3b82f6"],["alien","👽","#34d399","#22d3ee"],["ghost","👻","#a78bfa","#6366f1"],["dragon","🐲","#10b981","#3b82f6"],["unicorn","🦄","#ec4899","#8b5cf6"],["octopus","🐙","#f43f5e","#8b5cf6"],["panda","🐼","#64748b","#3b82f6"],["rocket","🚀","#3b82f6","#22d3ee"],["skull","💀","#8b5cf6","#1e1b4b"],["cat","😼","#f59e0b","#ec4899"],["wizard","🧙","#6366f1","#22d3ee"]];
+/* ===== MINI-JEU : 6 QUI PREND (1 seule mène) ===== */
+const hd=n=>n===55?7:n%11===0?5:n%10===0?3:n%5===0?2:1;
+const sum=a=>a.reduce((s,c)=>s+hd(c),0);
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const HC=h=>h>=7?'#ef4444':h>=5?'#f97316':h>=3?'#eab308':h>=2?'#3b82f6':'#64748b';
+function Cd({n,sel,onClick,sm}){const h=hd(n);return <button onClick={onClick} disabled={!onClick} className={`flex flex-col items-center justify-center rounded-xl border-2 font-bold shadow-lg transition ${sm?'h-14 w-10 text-sm':'h-20 w-14 text-xl'} ${sel?'-translate-y-2 glowc':''}`} style={{background:'#fdf6e3',color:HC(h)==='#64748b'?'#1f1a2e':HC(h),borderColor:sel?'#22d3ee':HC(h)}}>{n}<span style={{fontSize:sm?8:11,lineHeight:1,color:'#1f1a2e'}}>{h<=3?'🐮'.repeat(h):'🐮×'+h}</span></button>}
+function Rows({rows,sm,pick}){return <div className="flex flex-col gap-2">{rows.map((r,i)=><div key={i} onClick={pick?()=>pick(i):undefined} style={{background:'linear-gradient(135deg,#0f3d2e,#0a2a21)',borderColor:'#6b4423'}} className={`flex items-center gap-1.5 rounded-2xl border-2 p-2 ${pick?'cursor-pointer ring-2 ring-c':''}`}>
+ <span className="w-5 text-center text-xs text-slate-500">{i+1}</span>{Array.from({length:5},(_,k)=>r[k]?<Cd key={k} n={r[k]} sm={sm}/>:<div key={k} className={`rounded-xl border border-dashed ${k===4?'border-rose-500/50':'border-white/10'} ${sm?'h-14 w-10':'h-20 w-14'}`}/>)}<span className="ml-auto px-2 text-xs text-slate-400">{sum(r)} 🐮</span></div>)}</div>}
+const S6={
+ id:'6nimmt',name:'6 qui prend',icon:'🐮',minPlayers:2,maxPlayers:8,
+ init(players){const d=shuffle(Array.from({length:104},(_,i)=>i+1));const hands={},piles={};players.forEach(p=>{hands[p.id]=d.splice(0,10).sort((a,b)=>a-b);piles[p.id]=[]});return{phase:'pick',turn:1,hands,rows:d.splice(0,4).map(c=>[c]),picks:{},queue:[],piles,pending:null,msg:'Choisissez une carte'}},
+ auto(g,ps){if(g.phase==='pick'){if(ps.some(p=>p.bot&&!(p.id in g.picks)))return{delay:700,next:x=>S6.botPick(x,ps)};if(Object.keys(g.picks).length===ps.length)return{delay:0,next:x=>S6.lock(x)}}else if(g.phase==='resolve')return{delay:1200,next:x=>S6.step(x,ps)};return null},
+ botPick(g,ps){const picks={...g.picks};ps.filter(p=>p.bot&&!(p.id in picks)).forEach(p=>{const h=g.hands[p.id];picks[p.id]=h[Math.floor(Math.random()*h.length)]});return{...g,picks}},
+ lock(g){const queue=Object.entries(g.picks).map(([id,card])=>({id,card})).sort((a,b)=>a.card-b.card);const hands={};Object.keys(g.hands).forEach(id=>hands[id]=g.hands[id].filter(c=>c!==g.picks[id]));return{...g,queue,hands,phase:'resolve',msg:'Révélation des cartes !'}},
+ place(g,id,card,idx,name,take){const rows=g.rows.map(r=>[...r]),piles={...g.piles};let msg;
+  if(take){const s=sum(rows[idx]);piles[id]=[...piles[id],...rows[idx]];rows[idx]=[card];msg=`${name} pose ${card} et ramasse ${s} 🐮`}else{rows[idx].push(card);msg=`${name} pose ${card} (rangée ${idx+1})`}
+  return{...g,rows,piles,msg}},
+ step(g,ps){if(!g.queue.length)return g.turn>=10?{...g,phase:'over',msg:'Manche terminée !'}:{...g,turn:g.turn+1,picks:{},phase:'pick',msg:'Choisissez une carte'};
+  const [{id,card},...queue]=g.queue,p=ps.find(x=>x.id===id);let best=-1;
+  g.rows.forEach((r,i)=>{const e=r[r.length-1];if(e<card&&(best<0||e>g.rows[best][g.rows[best].length-1]))best=i});
+  if(best<0){if(!p.bot)return{...g,queue,pending:{id,card},phase:'chooseRow',msg:`${p.nickname} doit choisir une rangée à ramasser`};
+   let mi=0;g.rows.forEach((r,i)=>{if(sum(r)<sum(g.rows[mi]))mi=i});return S6.place({...g,queue},id,card,mi,p.nickname,true)}
+  return S6.place({...g,queue},id,card,best,p.nickname,g.rows[best].length>=5)},
+ act(g,a,ps){if(a.type==='pick'&&g.phase==='pick'&&!(a.id in g.picks))return{...g,picks:{...g.picks,[a.id]:a.card}};
+  if(a.type==='row'&&g.phase==='chooseRow'){const p=ps.find(x=>x.id===g.pending.id);return S6.place({...g,pending:null,phase:'resolve'},g.pending.id,g.pending.card,a.idx,p.nickname,true)}return g},
+ TvView({room,g,exit}){const sc=room.players.map(p=>({p,h:sum(g.piles[p.id])})).sort((a,b)=>a.h-b.h);
+  return <main className="mx-auto grid max-w-[1600px] gap-6 p-6 lg:grid-cols-[1fr_22rem] lg:p-10">
+  <section className="flex flex-col gap-4"><div className="flex items-center justify-between"><Logo/><span className="rounded-full bg-v/20 px-5 py-2 text-xl font-semibold text-c">Tour {Math.min(g.turn,10)} / 10</span></div>
+   <Rows rows={g.rows}/>
+   <div className="card p-5 text-center text-xl font-semibold">{g.msg}</div>
+   {g.phase==='over'&&<div className="card pop flex flex-col items-center gap-3 p-6 text-center"><p className="text-3xl font-bold">🏆 <span className="tg">{sc.filter(s=>s.h===sc[0].h).map(s=>s.p.nickname).join(' & ')}</span> gagne{sc.filter(s=>s.h===sc[0].h).length>1?'nt':''} avec {sc[0].h} 🐮</p><Btn onClick={exit}>Retour au lobby</Btn></div>}
+   {g.phase!=='over'&&<p className="text-center text-sm text-slate-500">Ouvre « Vue joueur » pour jouer tes cartes depuis le mobile.</p>}</section>
+  <aside className="card flex flex-col gap-3 p-5"><h2 className="text-2xl font-bold">Joueurs</h2>{sc.map(({p,h})=><div key={p.id} className="flex items-center gap-3 rounded-2xl bg-white/5 p-3"><Avatar id={p.avatar} size={44}/><span className="flex-1 truncate font-semibold">{p.nickname}</span>
+   {g.phase==='pick'&&<span>{p.id in g.picks?'✅':'⏳'}</span>}<span className="font-bold text-c">{h} 🐮</span></div>)}</aside></main>},
+ PlayerView({room,player,g,act}){const [sel,setSel]=useState(null);const me=player.id,done=me in g.picks,rank=[...room.players].sort((a,b)=>sum(g.piles[a.id])-sum(g.piles[b.id])).findIndex(p=>p.id===me)+1;
+  return <main className="mx-auto flex min-h-[85vh] max-w-md flex-col gap-4 px-4 py-5">
+  <header className="flex items-center justify-between"><div className="flex items-center gap-3"><Avatar id={player.avatar} size={44}/><b>{player.nickname}</b></div><span className="rounded-full bg-white/5 px-3 py-1 text-sm">Tour {Math.min(g.turn,10)}/10 · {sum(g.piles[me])} 🐮</span></header>
+  <Rows rows={g.rows} sm pick={g.phase==='chooseRow'&&g.pending.id===me?i=>act({type:'row',idx:i}):null}/>
+  <div className="card p-3 text-center text-sm font-semibold">{g.phase==='chooseRow'&&g.pending.id===me?'Tu es trop bas : touche la rangée à ramasser !':g.msg}</div>
+  {g.phase==='pick'&&!done&&<><div className="flex flex-wrap justify-center gap-2 pt-2">{g.hands[me].map(c=><Cd key={c} n={c} sel={sel===c} onClick={()=>setSel(c)}/>)}</div>
+   <Btn disabled={sel==null} onClick={()=>{act({type:'pick',id:me,card:sel});setSel(null)}}>Jouer {sel??'…'}</Btn></>}
+  {g.phase!=='over'&&(done||g.phase!=='pick')&&<div className="flex flex-wrap justify-center gap-2 opacity-70">{g.hands[me].map(c=><Cd key={c} n={c} sm/>)}</div>}
+  {g.phase==='over'&&<div className="card pop p-6 text-center"><p className="text-5xl">{rank===1?'🏆':'🐮'}</p><p className="mt-2 text-2xl font-bold">{rank}ᵉ place</p><p className="text-slate-400">{sum(g.piles[me])} têtes de bœuf</p></div>}</main>}
+};
+/* ===== MINI-JEU : CODENAMES 2v2 ===== */
+const WORDS="ÉCOLE,PLAGE,ROBOT,CHAT,LUNE,PIRATE,CHÂTEAU,DRAGON,TRAIN,POMME,MIROIR,SOLEIL,FORÊT,PIANO,VOLCAN,FANTÔME,CLÉ,ÉCHELLE,GÂTEAU,MONTAGNE,ORAGE,TRÉSOR,AVION,BALEINE,CIRQUE,DIAMANT,ÉPÉE,FLEUR,GUITARE,HÔPITAL,ÎLE,JUNGLE,LAMPE,MAGICIEN,NUAGE,OCÉAN,PARACHUTE,ROI,SERPENT,TÉLÉPHONE,USINE,VAMPIRE,WAGON,ZÈBRE,BOUGIE,CAMION,DENTISTE,ÉTOILE,FROMAGE,GLACE,HÉROS,INSECTE,JOURNAL,LIVRE,MUSÉE,NINJA,OMBRE,PONT,RADIO,SABLE,TUNNEL,VOILE,PLUIE,FEU,NEIGE,CHEVAL".split(',');
+const CLUES=['Mystère','Aventure','Nature','Vitesse','Magie','Silence','Légende','Énergie'];
+const TC={r:'#ef4444',b:'#3b82f6',n:'#d6c9a8',a:'#111827'},TN={r:'Rouge',b:'Bleu'},oth=t=>t==='r'?'b':'r';
+const rest=(g,t)=>g.types.filter((x,i)=>x===t&&!g.revealed[i]).length;
+function Board({g,showKey,pick,sel,sm}){return <div className={`grid grid-cols-5 ${sm?'gap-1.5':'gap-3'}`}>{g.words.map((w,i)=>{const rv=g.revealed[i],t=g.types[i];
+ return <button key={i} disabled={rv||!pick} onClick={()=>pick(i)} className={`flex items-center justify-center rounded-lg border-[3px] px-0.5 text-center font-bold uppercase shadow transition ${sm?'h-12 text-[9px]':'h-20 text-lg'} ${sel===i?'-translate-y-1 glowc':''}`} style={{background:rv?TC[t]:'#fdf6e3',color:rv&&t!=='n'?'#fff':'#1f1a2e',borderColor:sel===i?'#22d3ee':(showKey&&!rv?TC[t]:'transparent'),opacity:rv?.9:1}}>{rv&&t==='a'?'💀 ':''}{w}</button>})}</div>}
+const CN={id:'codenames',name:'Codenames 2v2',icon:'🕵️',minPlayers:4,maxPlayers:4,
+ init(players){const ps=shuffle(players).slice(0,4),st=Math.random()<.5?'r':'b';const roles={};ps.forEach((p,i)=>roles[p.id]={team:i<2?'r':'b',role:i%2?'op':'spy'});
+  return{words:shuffle(WORDS).slice(0,25),types:shuffle([...Array(9).fill(st),...Array(8).fill(oth(st)),...Array(7).fill('n'),'a']),revealed:Array(25).fill(false),roles,turn:st,phase:'clue',clue:null,left:0,made:0,winner:null,msg:`L’équipe ${TN[st]} commence`}},
+ who(g,ps,t,r){return ps.find(p=>g.roles[p.id]&&g.roles[p.id].team===t&&g.roles[p.id].role===r)},
+ clue(g,c){return{...g,phase:'guess',clue:{word:c.word,n:c.n},left:c.n+1,made:0,msg:'À vous de deviner !'}},
+ endTurn(g,m){return{...g,turn:oth(g.turn),phase:'clue',clue:null,made:0,left:0,msg:`${m?m+' — ':''}Au tour de l’équipe ${TN[oth(g.turn)]}`}},
+ guess(g,i){if(g.revealed[i]||g.phase!=='guess')return g;const t=g.types[i],me=g.turn,n={...g,revealed:g.revealed.map((r,k)=>k===i||r),made:g.made+1,left:g.left-1};
+  if(t==='a')return{...n,phase:'over',winner:oth(me),msg:`💀 Assassin ! L’équipe ${TN[oth(me)]} gagne`};
+  const w=rest(n,'r')===0?'r':rest(n,'b')===0?'b':null;
+  if(w)return{...n,phase:'over',winner:w,msg:`L’équipe ${TN[w]} a trouvé tous ses agents !`};
+  if(t===me&&n.left>0)return{...n,msg:`✅ ${g.words[i]} : bien joué !`};
+  return CN.endTurn(n,t===me?'Plus de tentatives':t==='n'?`${g.words[i]} : neutre`:`${g.words[i]} : agent adverse`)},
+ act(g,a){return a.type==='clue'?CN.clue(g,a):a.type==='guess'?CN.guess(g,a.i):a.type==='end'&&g.made>0?CN.endTurn(g):g},
+ auto(g,ps){if(g.phase==='over')return null;const p=CN.who(g,ps,g.turn,g.phase==='clue'?'spy':'op');if(!p||!p.bot)return null;
+  if(g.phase==='clue')return{delay:1300,next:x=>CN.clue(x,{word:CLUES[Math.floor(Math.random()*CLUES.length)],n:1+Math.floor(Math.random()*2)})};
+  return{delay:1500,next:x=>{if(x.phase!=='guess')return x;if(x.made>=x.clue.n)return CN.endTurn(x);const f=x.revealed.map((r,i)=>r?-1:i).filter(i=>i>=0);return CN.guess(x,f[Math.floor(Math.random()*f.length)])}}},
+ TvView({room,g,exit}){const ps=room.players;
+  const team=t=><div className="card flex-1 p-4" style={{borderColor:TC[t],borderWidth:g.turn===t&&g.phase!=='over'?3:1}}><p className="text-xl font-bold" style={{color:TC[t]}}>Équipe {TN[t]} · {rest(g,t)} restants</p>{['spy','op'].map(r=>{const p=CN.who(g,ps,t,r);return p&&<div key={r} className="mt-2 flex items-center gap-2"><Avatar id={p.avatar} size={36}/><span className="truncate">{p.nickname}</span><span className="ml-auto text-xs text-slate-400">{r==='spy'?'Maître-espion':'Agent'}</span></div>})}</div>;
+  return <main className="mx-auto flex max-w-5xl flex-col gap-4 p-6"><div className="flex items-center justify-between"><Logo/><span className="rounded-full bg-v/20 px-5 py-2 text-xl font-semibold text-c">Codenames 2v2</span></div>
+   <div className="flex gap-4">{team('r')}{team('b')}</div>
+   {g.clue&&g.phase==='guess'&&<div className="card p-4 text-center text-3xl font-bold" style={{color:TC[g.turn]}}>Indice : {g.clue.word} {g.clue.n}</div>}
+   <p className="text-center text-lg text-slate-300">{g.msg}</p>
+   <Board g={g} showKey={g.phase==='over'}/>
+   {g.phase==='over'?<div className="card pop flex flex-col items-center gap-3 p-6"><p className="text-3xl font-bold" style={{color:TC[g.winner]}}>🏆 Équipe {TN[g.winner]} gagne !</p><Btn onClick={exit}>Retour au lobby</Btn></div>:<p className="text-center text-sm text-slate-500">Ouvre « Vue joueur » pour jouer ton rôle depuis le mobile.</p>}</main>},
+ PlayerView({room,player,g,act}){const [sel,setSel]=useState(null),[word,setWord]=useState(''),[num,setNum]=useState(1);const r=g.roles[player.id];
+  if(!r)return <p className="p-10 text-center text-slate-400">Tu ne fais pas partie de cette partie (4 joueurs).</p>;
+  const mine=g.turn===r.team&&g.phase!=='over',spy=r.role==='spy',bad=g.words.some(w=>w.toLowerCase()===word.trim().toLowerCase());
+  return <main className="mx-auto flex min-h-[85vh] max-w-md flex-col gap-3 px-3 py-5">
+   <header className="flex items-center justify-between"><div className="flex items-center gap-3"><Avatar id={player.avatar} size={44}/><b>{player.nickname}</b></div><span className="rounded-full px-3 py-1 text-sm font-bold text-white" style={{background:TC[r.team]}}>{TN[r.team]} · {spy?'Maître-espion':'Agent'}</span></header>
+   <div className="card p-3 text-center text-sm font-semibold">{g.clue&&g.phase==='guess'?`Indice : ${g.clue.word} ${g.clue.n} — `:''}{g.msg}</div>
+   <Board g={g} sm showKey={spy||g.phase==='over'} pick={!spy&&mine&&g.phase==='guess'?setSel:null} sel={sel}/>
+   {spy&&mine&&g.phase==='clue'&&<div className="card flex flex-col gap-3 p-4"><input className="inp" placeholder="Ton indice (1 mot)" value={word} onChange={e=>setWord(e.target.value)}/><div className="flex gap-2">{[1,2,3,4].map(n=><button key={n} onClick={()=>setNum(n)} className={`flex-1 rounded-xl py-2 font-bold ${num===n?'grad':'bg-white/5'}`}>{n}</button>)}</div>{bad&&<p className="text-sm text-rose-400">Ce mot est sur le plateau !</p>}<Btn disabled={!word.trim()||bad} onClick={()=>{act({type:'clue',word:word.trim(),n:num});setWord('')}}>Envoyer l’indice</Btn></div>}
+   {!spy&&mine&&g.phase==='guess'&&<div className="flex gap-2"><Btn className="flex-1" disabled={sel==null} onClick={()=>{act({type:'guess',i:sel});setSel(null)}}>Révéler</Btn><Btn v="s" disabled={g.made===0} onClick={()=>act({type:'end'})}>Terminer</Btn></div>}
+   {g.phase==='over'&&<div className="card pop p-5 text-center text-2xl font-bold">{g.winner===r.team?'🏆 Victoire !':'Défaite…'}</div>}
+   {!mine&&g.phase!=='over'&&<p className="text-center text-slate-400">Au tour de l’équipe adverse…</p>}
+   {mine&&(spy?g.phase==='guess':g.phase==='clue')&&<p className="text-center text-slate-400">{spy?'Ton agent réfléchit…':'Ton maître-espion cherche un indice…'}</p>}</main>}
+};
+/* ===== MINI-JEU : SKYJO (1 manche) ===== */
+const SJC=v=>v<0?'#6d28d9':v===0?'#38bdf8':v<=4?'#22c55e':v<=8?'#eab308':'#ef4444';
+const vis=gr=>gr.filter(c=>c.up&&!c.gone).reduce((s,c)=>s+c.v,0);
+function Sk({c,s='md',onClick,hl}){const z={sm:'h-10 w-7 text-xs rounded-md',md:'h-14 w-10 text-lg rounded-lg',lg:'h-20 w-14 text-2xl rounded-xl'}[s];
+ if(c.gone)return <div className={z.split(' ').slice(0,2).join(' ')}/>;
+ return <button disabled={!onClick} onClick={onClick} className={`${z} grid place-items-center border-2 font-bold shadow transition ${hl?'-translate-y-1 glowc':''}`} style={c.up?{background:SJC(c.v),color:'#fff',borderColor:hl?'#22d3ee':'rgba(255,255,255,.5)'}:{background:'linear-gradient(135deg,#4c1d95,#1e3a8a)',borderColor:hl?'#22d3ee':'rgba(255,255,255,.2)',color:'#a5b4fc'}}>{c.up?c.v:'★'}</button>}
+const Back=({onClick,hl})=><button disabled={!onClick} onClick={onClick} className={`grid h-20 w-14 place-items-center rounded-xl border-2 text-2xl transition ${hl?'-translate-y-1 glowc':''}`} style={{background:'linear-gradient(135deg,#4c1d95,#1e3a8a)',borderColor:hl?'#22d3ee':'rgba(255,255,255,.2)',color:'#a5b4fc'}}>★</button>;
+const Disc=({top,onClick,hl})=>top===undefined?<div className="h-20 w-14 rounded-xl border-2 border-dashed border-white/20"/>:<Sk c={{v:top,up:true}} s="lg" hl={hl} onClick={onClick}/>;
+const SJ={id:'skyjo',name:'Skyjo',icon:'🃏',minPlayers:2,maxPlayers:8,
+ init(players){const d=[];for(let v=-2;v<=12;v++){const n=v===-2?5:v===-1?10:v===0?15:10;for(let k=0;k<n;k++)d.push(v)}
+  const deck=shuffle(d),grids={};players.forEach(p=>{grids[p.id]=deck.splice(0,12).map(v=>({v,up:false,gone:false}))});
+  const disc=[deck.pop()];players.forEach(p=>{shuffle([...Array(12).keys()]).slice(0,2).forEach(i=>{grids[p.id][i].up=true})});
+  const sums=players.map(p=>vis(grids[p.id])),cur=sums.indexOf(Math.max(...sums));
+  return{deck,disc,grids,order:players.map(p=>p.id),cur,phase:'draw',drawn:null,ender:null,n:0,msg:`${players[cur].nickname} commence (plus grosse somme)`}},
+ take(g,src){if(src==='discard'){const disc=[...g.disc],v=disc.pop();return{...g,disc,drawn:{v,from:'discard'},phase:'place'}}
+  let deck=[...g.deck],disc=[...g.disc];if(!deck.length){const t=disc.pop();deck=shuffle(disc);disc=[t]}const v=deck.pop();return{...g,deck,disc,drawn:{v,from:'deck'},phase:'place'}},
+ put(g,i){const id=g.order[g.cur],gr=g.grids[id].map(c=>({...c})),old=gr[i];gr[i]={v:g.drawn.v,up:true,gone:false};return{...g,grids:{...g.grids,[id]:gr},disc:[...g.disc,old.v]}},
+ finish(g,ps){const id=g.order[g.cur],gr=g.grids[id].map(c=>({...c}));let disc=g.disc;
+  for(let c=0;c<4;c++){const ix=[c,c+4,c+8],cs=ix.map(k=>gr[k]);if(cs.every(x=>!x.gone&&x.up)&&cs[0].v===cs[1].v&&cs[1].v===cs[2].v){ix.forEach(k=>{gr[k].gone=true});disc=[...disc,cs[0].v,cs[0].v,cs[0].v]}}
+  let ender=g.ender;if(ender===null&&gr.every(c=>c.gone||c.up))ender=g.cur;
+  const nxt=(g.cur+1)%g.order.length,base={...g,grids:{...g.grids,[id]:gr},disc,ender,drawn:null,n:g.n+1};
+  if(ender!==null&&nxt===ender)return SJ.end(base,ps);
+  return{...base,cur:nxt,phase:'draw',msg:`Au tour de ${ps.find(p=>p.id===g.order[nxt]).nickname}${ender!==null?' (dernier tour !)':''}`}},
+ end(g,ps){const grids={},sc={};g.order.forEach(id=>{grids[id]=g.grids[id].map(c=>({...c,up:true}));sc[id]=grids[id].filter(c=>!c.gone).reduce((s,c)=>s+c.v,0)});
+  const e=g.order[g.ender],others=g.order.filter(i=>i!==e).map(i=>sc[i]);let dbl=false;
+  if(sc[e]>0&&others.some(s=>s<=sc[e])){sc[e]*=2;dbl=true}
+  return{...g,grids,scores:sc,phase:'over',drawn:null,msg:dbl?`${ps.find(p=>p.id===e).nickname} a fini sans avoir le plus petit score : points doublés !`:'Manche terminée !'}},
+ act(g,a,ps){const id=g.order[g.cur];if(a.id!==id||g.phase==='over')return g;const gr=g.grids[id];
+  if(a.type==='take'&&g.phase==='draw')return SJ.take(g,a.src);
+  if(a.type==='replace'&&g.phase==='place'&&!gr[a.i].gone)return SJ.finish(SJ.put(g,a.i),ps);
+  if(a.type==='discard'&&g.phase==='place'&&g.drawn.from==='deck'&&gr.some(c=>!c.up&&!c.gone))return{...g,disc:[...g.disc,g.drawn.v],drawn:null,phase:'flip'};
+  if(a.type==='flip'&&g.phase==='flip'&&!gr[a.i].up&&!gr[a.i].gone)return SJ.finish({...g,grids:{...g.grids,[id]:gr.map((c,k)=>k===a.i?{...c,up:true}:c)}},ps);
+  return g},
+ auto(g,ps){if(g.phase==='over')return null;const p=ps.find(x=>x.id===g.order[g.cur]);return p&&p.bot?{delay:1300,next:x=>SJ.bot(x,ps)}:null},
+ bot(g,ps){const id=g.order[g.cur],gr=g.grids[id],top=g.disc[g.disc.length-1];
+  if(g.phase==='draw')return SJ.act(g,{type:'take',id,src:top<=4?'discard':'deck'},ps);
+  const ups=gr.map((c,i)=>({c,i})).filter(o=>o.c.up&&!o.c.gone).sort((a,b)=>b.c.v-a.c.v),downs=gr.map((c,i)=>i).filter(i=>!gr[i].up&&!gr[i].gone),mx=ups[0],pd=()=>downs[Math.floor(Math.random()*downs.length)];
+  if(g.phase==='place'){const v=g.drawn.v;
+   if(mx&&mx.c.v>v+1)return SJ.act(g,{type:'replace',id,i:mx.i},ps);
+   if(downs.length&&(v<=4||g.drawn.from==='discard'))return SJ.act(g,{type:'replace',id,i:pd()},ps);
+   if(downs.length)return SJ.act(g,{type:'discard',id},ps);
+   return SJ.act(g,{type:'replace',id,i:mx.i},ps)}
+  return SJ.act(g,{type:'flip',id,i:pd()},ps)},
+ TvView({room,g,exit}){const ps=room.players,top=g.disc[g.disc.length-1],sc=g.scores?[...g.order].sort((a,b)=>g.scores[a]-g.scores[b]).map(id=>ps.find(p=>p.id===id)):[];
+  return <main className="mx-auto flex max-w-6xl flex-col gap-4 p-6"><div className="flex items-center justify-between"><Logo/><span className="rounded-full bg-v/20 px-5 py-2 text-xl font-semibold text-c">Skyjo · 1 manche</span></div>
+   <div className="card flex flex-wrap items-center justify-center gap-8 p-4">
+    <div className="text-center"><Back/><p className="mt-1 text-xs text-slate-400">Pioche ({g.deck.length})</p></div>
+    <div className="text-center"><Disc top={top}/><p className="mt-1 text-xs text-slate-400">Défausse</p></div>
+    {g.drawn&&<div className="text-center"><Sk c={{v:g.drawn.v,up:true}} s="lg" hl/><p className="mt-1 text-xs text-slate-400">En main</p></div>}
+    <p className="max-w-xs text-lg font-semibold">{g.msg}</p></div>
+   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{g.order.map((id,k)=>{const p=ps.find(x=>x.id===id);return <div key={id} className={`card p-3 ${g.phase!=='over'&&g.cur===k?'ring-2 ring-c glowc':''}`}><div className="mb-2 flex items-center gap-2"><Avatar id={p.avatar} size={30}/><span className="flex-1 truncate font-semibold">{p.nickname}</span><b className="text-c">{g.scores?g.scores[id]:vis(g.grids[id])}</b></div><div className="grid grid-cols-4 place-items-center gap-1">{g.grids[id].map((c,i)=><Sk key={i} c={c} s="md"/>)}</div></div>})}</div>
+   {g.phase==='over'?<div className="card pop flex flex-col items-center gap-3 p-6"><p className="text-3xl font-bold">🏆 <span className="tg">{sc[0].nickname}</span> gagne avec {g.scores[sc[0].id]} pts</p><Btn onClick={exit}>Retour au lobby</Btn></div>:<p className="text-center text-sm text-slate-500">Ouvre « Vue joueur » pour jouer tes cartes.</p>}</main>},
+ PlayerView({room,player,g,act}){const ps=room.players,id=player.id;if(!g.order.includes(id))return <p className="p-10 text-center text-slate-400">Tu ne participes pas à cette partie.</p>;
+  const ph=g.phase,mine=ph!=='over'&&g.order[g.cur]===id,gr=g.grids[id],top=g.disc[g.disc.length-1],cp=ps.find(x=>x.id===g.order[g.cur]),canPick=mine&&(ph==='place'||ph==='flip'),
+   rank=g.scores?[...g.order].sort((a,b)=>g.scores[a]-g.scores[b]).indexOf(id)+1:0;
+  return <main className="mx-auto flex min-h-[85vh] max-w-md flex-col gap-3 px-4 py-5"><header className="flex items-center justify-between"><div className="flex items-center gap-3"><Avatar id={player.avatar} size={44}/><b>{player.nickname}</b></div><span className="rounded-full bg-white/5 px-3 py-1 text-sm">{g.scores?g.scores[id]:vis(gr)} pts</span></header>
+   <div className="card p-3 text-center text-sm font-semibold">{mine?(ph==='draw'?'À toi : pioche ou prends la défausse':ph==='place'?'Touche une de tes cartes pour la remplacer':'Retourne une carte cachée'):ph==='over'?g.msg:`Au tour de ${cp.nickname}…`}</div>
+   <div className="card flex items-center justify-around p-4"><div className="text-center"><Back hl={mine&&ph==='draw'} onClick={mine&&ph==='draw'?()=>act({type:'take',id,src:'deck'}):null}/><p className="mt-1 text-xs text-slate-400">Pioche ({g.deck.length})</p></div>
+    <div className="text-center"><Disc top={top} hl={mine&&ph==='draw'} onClick={mine&&ph==='draw'&&top!==undefined?()=>act({type:'take',id,src:'discard'}):null}/><p className="mt-1 text-xs text-slate-400">Défausse</p></div>
+    {g.drawn&&mine&&<div className="text-center"><Sk c={{v:g.drawn.v,up:true}} s="lg" hl/><p className="mt-1 text-xs text-slate-400">En main</p></div>}</div>
+   {mine&&ph==='place'&&g.drawn.from==='deck'&&gr.some(c=>!c.up&&!c.gone)&&<Btn v="s" onClick={()=>act({type:'discard',id})}>Défausser et retourner une carte</Btn>}
+   <div className="card p-4"><div className="grid grid-cols-4 place-items-center gap-2">{gr.map((c,i)=>{const ok=canPick&&!c.gone&&(ph==='place'||!c.up);return <Sk key={i} c={c} s="lg" hl={ok} onClick={ok?()=>act({type:ph==='place'?'replace':'flip',id,i}):null}/>})}</div></div>
+   {ph==='over'&&<div className="card pop p-5 text-center"><p className="text-5xl">{rank===1?'🏆':'🃏'}</p><p className="mt-2 text-2xl font-bold">{rank}ᵉ place · {g.scores[id]} pts</p></div>}
+   <div className="grid grid-cols-2 gap-2">{g.order.filter(o=>o!==id).map(o=>{const p=ps.find(x=>x.id===o);return <div key={o} className="rounded-2xl bg-white/5 p-2"><p className="mb-1 truncate text-xs font-semibold">{p.nickname} · {g.scores?g.scores[o]:vis(g.grids[o])}</p><div className="grid grid-cols-4 place-items-center gap-0.5">{g.grids[o].map((c,i)=><Sk key={i} c={c} s="sm"/>)}</div></div>})}</div></main>}
+};
+/* ===== MINI-JEUX : QUIZ "NOMME-LES TOUS" ===== */
+const nz=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+const lev=(a,b)=>{const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]};
+const mmss=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function useNow(){const [t,setT]=useState(Date.now());useEffect(()=>{const i=setInterval(()=>setT(Date.now()),500);return()=>clearInterval(i)},[]);return t}
+function mkItems(list,song){const raw=list.map(s=>{const [name,...al]=s.split('|'),n=nz(name),w=n.split(' ');const n2=nz(name.replace(/[œŒ]/g,'oe')),n3=n2.replace(/ feat .*$/,'');return{name,keys:new Set(song?[n2,n3,...al.map(nz)]:[n,w[w.length-1],...al.map(nz)])}});
+ const cnt={};raw.forEach(it=>it.keys.forEach(k=>{cnt[k]=(cnt[k]||0)+1}));
+ return{items:raw.map(it=>({name:it.name,keys:[...it.keys].filter(k=>cnt[k]===1)})),amb:new Set(Object.keys(cnt).filter(k=>cnt[k]>1))}}
+function qmatch(items,amb,text){const t=nz(text);if(!t)return null;
+ let hit=items.map((it,i)=>it.keys.includes(t)?i:-1).filter(i=>i>=0);if(hit.length===1)return{i:hit[0]};
+ if(amb.has(t))return{amb:true};
+ if(t.length>=5){const lim=t.length>8?2:1;hit=items.map((it,i)=>it.keys.some(k=>k.length>=5&&Math.abs(k.length-t.length)<=lim&&lev(k,t)<=lim)?i:-1).filter(i=>i>=0);if(hit.length===1)return{i:hit[0]}}
+ return null}
+function mkQuiz(cfg){const{id,name,icon,time,list}=cfg,{items,amb}=mkItems(list,cfg.song),N=items.length,fin=g=>g.phase==='over'?g:{...g,phase:'over',msg:'Temps écoulé !'};
+ const Q={id,name,icon,kind:'quiz',cat:cfg.cat||(cfg.song?'music':'sport'),sc:cfg.sc||(cfg.song?name.split(' · ')[0]:id==='q-atp'?'Tennis':'Football'),minPlayers:2,maxPlayers:8,sub:N+(cfg.song?' titres · ':' noms · ')+mmss(time),
+  init(players){const scores={};players.forEach(p=>{scores[p.id]=0});return{found:Array(N).fill(null),scores,endAt:Date.now()+time*1000,phase:'play',fb:{},log:[],n:0,msg:'Écris un nom et valide !'}},
+  guess(g,id,text,ps){const m=qmatch(items,amb,text);let fb;
+   if(m===null)fb={ok:false,msg:'❌ Pas dans la liste'};
+   else if(m.amb)fb={ok:null,msg:'🤔 Plusieurs joueurs : précise le prénom'};
+   else if(g.found[m.i]!==null){const w=ps.find(p=>p.id===g.found[m.i]);fb={ok:null,msg:'⚠️ '+items[m.i].name+' déjà trouvé'+(w?' par '+w.nickname:'')}}
+   else{const found=[...g.found];found[m.i]=id;const scores={...g.scores,[id]:g.scores[id]+1},p=ps.find(x=>x.id===id);
+    const ng={...g,found,scores,log:[{id,name:items[m.i].name},...g.log].slice(0,4),fb:{...g.fb,[id]:{k:g.n+1,ok:true,msg:'✅ '+items[m.i].name+' !'}},n:g.n+1,msg:p.nickname+' a trouvé '+items[m.i].name};
+    return found.every(x=>x!==null)?{...ng,phase:'over',msg:'Tout a été trouvé ! 🎉'}:ng}
+   return{...g,fb:{...g.fb,[id]:{...fb,k:g.n+1}},n:g.n+1}},
+  act(g,a,ps){if(g.phase!=='play')return g;if(Date.now()>=g.endAt)return fin(g);return a.type==='guess'&&a.id in g.scores?Q.guess(g,a.id,a.text,ps):g},
+  auto(g,ps){if(g.phase!=='play')return null;const left=g.endAt-Date.now();if(left<=0)return{delay:0,next:fin};
+   const bots=ps.filter(p=>p.bot);if(!bots.length)return{delay:left+30,next:fin};
+   return{delay:Math.min(left+30,3000+Math.random()*4000),next:x=>{if(x.phase!=='play')return x;if(Date.now()>=x.endAt)return fin(x);
+    const b=bots[Math.floor(Math.random()*bots.length)],un=x.found.map((f,i)=>f===null?i:-1).filter(i=>i>=0);
+    if(Math.random()<.4&&un.length)return Q.guess(x,b.id,items[un[Math.floor(Math.random()*un.length)]].name,ps);
+    return{...x,n:x.n+1}}}},
+  TvView({room,g,exit}){const now=useNow(),ps=room.players,over=g.phase==='over',left=over?0:Math.max(0,Math.ceil((g.endAt-now)/1000)),done=g.found.filter(x=>x!==null).length;
+   const sc=[...ps].sort((a,b)=>g.scores[b.id]-g.scores[a.id]),best=sc.length?g.scores[sc[0].id]:0,win=sc.filter(p=>g.scores[p.id]===best);
+   return <main className="mx-auto grid max-w-[1600px] gap-6 p-6 lg:grid-cols-[1fr_22rem] lg:p-10">
+    <section className="flex flex-col gap-4"><div className="flex items-center justify-between"><Logo/><span className="rounded-full bg-v/20 px-5 py-2 text-xl font-semibold text-c">{icon} {name}</span></div>
+     <div className="card flex items-center gap-4 p-4"><div className={`w-24 text-4xl font-bold tabular-nums ${left<=15&&!over?'text-rose-400':'text-c'}`}>{mmss(left)}</div><div className="h-3 flex-1 overflow-hidden rounded-full bg-white/10"><div className="grad h-full transition-all duration-500" style={{width:(done/N*100)+'%'}}/></div><b className="text-xl">{done}/{N}</b></div>
+     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">{items.map((it,i)=>{const f=g.found[i],p=f&&ps.find(x=>x.id===f);return <div key={i} className={`flex h-14 items-center gap-2 rounded-xl border px-3 ${f?'pop border-c/50 bg-c/10':over?'border-rose-500/40 bg-rose-500/10':'border-white/10 bg-white/5'}`}>{f?<><Avatar id={p.avatar} size={30}/><span className="truncate font-semibold">{it.name}</span></>:over?<span className="truncate text-rose-300">{it.name}</span>:<span className="text-slate-600">{i+1} · ???</span>}</div>})}</div>
+     <div className="card p-4 text-center text-lg font-semibold">{g.msg}</div>
+     {over?<div className="card pop flex flex-col items-center gap-3 p-6 text-center"><p className="text-3xl font-bold">🏆 <span className="tg">{win.map(p=>p.nickname).join(' & ')}</span> gagne{win.length>1?'nt':''} avec {best} nom{best>1?'s':''}</p><p className="text-slate-400">{done} trouvés sur {N} à eux tous</p><Btn onClick={exit}>Retour au lobby</Btn></div>:<p className="text-center text-sm text-slate-500">Ouvre « Vue joueur » pour taper tes réponses depuis le mobile.</p>}</section>
+    <aside className="card flex flex-col gap-3 p-5"><h2 className="text-2xl font-bold">Scores</h2>{sc.map(p=><div key={p.id} className="flex items-center gap-3 rounded-2xl bg-white/5 p-3"><Avatar id={p.avatar} size={44}/><span className="flex-1 truncate font-semibold">{p.nickname}</span><b className="text-2xl text-c">{g.scores[p.id]}</b></div>)}</aside></main>},
+  PlayerView({room,player,g,act}){const now=useNow(),[txt,setTxt]=useState(''),me=player.id,ps=room.players;
+   if(!(me in g.scores))return <p className="p-10 text-center text-slate-400">Tu ne participes pas à cette partie.</p>;
+   const over=g.phase==='over',left=over?0:Math.max(0,Math.ceil((g.endAt-now)/1000)),done=g.found.filter(x=>x!==null).length,fb=g.fb[me],mine=g.scores[me],rank=1+ps.filter(p=>g.scores[p.id]>mine).length;
+   const send=e=>{e.preventDefault();if(!txt.trim()||over)return;act({type:'guess',id:me,text:txt});setTxt('')};
+   return <main className="mx-auto flex min-h-[85vh] max-w-md flex-col gap-3 px-4 py-5"><header className="flex items-center justify-between"><div className="flex items-center gap-3"><Avatar id={player.avatar} size={44}/><b>{player.nickname}</b></div><span className="rounded-full bg-white/5 px-3 py-1 text-sm">{mine} pt{mine>1?'s':''}</span></header>
+    <div className="card flex items-center justify-between p-3"><span className={`text-3xl font-bold tabular-nums ${left<=15&&!over?'text-rose-400':'text-c'}`}>{mmss(left)}</span><span className="font-semibold">{done}/{N} trouvés</span></div>
+    {!over&&<form onSubmit={send} className="card flex flex-col gap-3 p-4"><input className="inp" autoFocus autoCapitalize="off" autoCorrect="off" spellCheck={false} placeholder="Écris un nom…" value={txt} onChange={e=>setTxt(e.target.value)}/><Btn type="submit" disabled={!txt.trim()}>Valider</Btn>{fb&&<p key={fb.k} className={`pop text-center font-semibold ${fb.ok?'text-emerald-400':fb.ok===false?'text-rose-400':'text-amber-300'}`}>{fb.msg}</p>}</form>}
+    {over&&<div className="card pop p-5 text-center"><p className="text-5xl">{rank===1?'🏆':icon}</p><p className="mt-2 text-2xl font-bold">{rank}ᵉ place · {mine} nom{mine>1?'s':''}</p></div>}
+    <div className="flex flex-wrap gap-2">{g.found.map((f,i)=>f&&<span key={i} className={`rounded-full px-3 py-1 text-sm ${f===me?'grad text-white':'bg-white/10'}`}>{items[i].name}</span>)}</div>
+    {over&&done<N&&<div className="card p-4"><p className="mb-2 text-sm font-semibold text-rose-300">Il restait :</p><div className="flex flex-wrap gap-2">{g.found.map((f,i)=>f===null&&<span key={i} className="rounded-full bg-rose-500/15 px-3 py-1 text-sm text-rose-200">{items[i].name}</span>)}</div></div>}</main>}
+ };
+ return Q}
+const SQ=s=>s.split(';');
+const QUIZ=[
+ {id:'q-cdm2026',name:'Bleus · CDM 2026',icon:'⚽',time:150,list:SQ(`Mike Maignan;Brice Samba;Robin Risser;Lucas Digne;Malo Gusto;Lucas Hernandez;Théo Hernandez;Ibrahima Konaté;Jules Koundé;Maxence Lacroix;William Saliba;Dayot Upamecano;N'Golo Kanté|ngolo kante;Manu Koné;Adrien Rabiot;Aurélien Tchouaméni;Warren Zaïre-Emery|zaire emery|zaire;Maghès Akliouche;Bradley Barcola;Rayan Cherki;Ousmane Dembélé;Désiré Doué;Jean-Philippe Mateta;Kylian Mbappé;Michael Olise;Marcus Thuram`)},
+ {id:'q-cdm2022',name:'Bleus · CDM 2022',icon:'⚽',time:150,list:SQ(`Hugo Lloris;Steve Mandanda;Alphonse Areola;Benjamin Pavard;Axel Disasi;Raphaël Varane;Jules Koundé;Youssouf Fofana;William Saliba;Dayot Upamecano;Lucas Hernandez;Théo Hernandez;Ibrahima Konaté;Mattéo Guendouzi;Aurélien Tchouaméni;Adrien Rabiot;Jordan Veretout;Eduardo Camavinga;Antoine Griezmann;Olivier Giroud;Kylian Mbappé;Ousmane Dembélé;Randal Kolo Muani|kolo muani|kolo;Karim Benzema;Kingsley Coman;Marcus Thuram`)},
+ {id:'q-cdm2018',name:'Bleus · CDM 2018',icon:'⚽',time:150,list:SQ(`Alphonse Areola;Hugo Lloris;Steve Mandanda;Lucas Hernandez;Presnel Kimpembe;Benjamin Mendy;Benjamin Pavard;Adil Rami;Djibril Sidibé;Samuel Umtiti;Raphaël Varane;N'Golo Kanté|ngolo kante;Blaise Matuidi;Steven Nzonzi;Paul Pogba;Corentin Tolisso;Ousmane Dembélé;Nabil Fekir;Olivier Giroud;Antoine Griezmann;Thomas Lemar;Kylian Mbappé;Florian Thauvin`)},
+ {id:'q-cdm2014',name:'Bleus · CDM 2014',icon:'⚽',time:150,list:SQ(`Hugo Lloris;Mickael Landreau;Stéphane Ruffier;Mathieu Debuchy;Lucas Digne;Patrice Evra;Laurent Koscielny;Eliaquim Mangala;Bacary Sagna;Mamadou Sakho;Raphaël Varane;Yohan Cabaye;Rémy Cabella;Blaise Matuidi;Rio Mavuba;Paul Pogba;Morgan Schneiderlin;Moussa Sissoko;Mathieu Valbuena;Karim Benzema;Olivier Giroud;Antoine Griezmann;Loïc Rémy`)},
+ {id:'q-euro2024',name:'Bleus · Euro 2024',icon:'🇪🇺',time:150,list:SQ(`Alphonse Areola;Mike Maignan;Brice Samba;Jonathan Clauss;Théo Hernandez;Ibrahima Konaté;Jules Koundé;Ferland Mendy;Benjamin Pavard;William Saliba;Dayot Upamecano;Eduardo Camavinga;Youssouf Fofana;Antoine Griezmann;N'Golo Kanté|ngolo kante;Adrien Rabiot;Aurélien Tchouaméni;Warren Zaïre-Emery|zaire emery|zaire;Bradley Barcola;Kingsley Coman;Ousmane Dembélé;Olivier Giroud;Randal Kolo Muani|kolo muani|kolo;Kylian Mbappé;Marcus Thuram`)},
+ {id:'q-euro2020',name:'Bleus · Euro 2020',icon:'🇪🇺',time:150,list:SQ(`Hugo Lloris;Mike Maignan;Steve Mandanda;Lucas Digne;Léo Dubois;Lucas Hernandez;Presnel Kimpembe;Jules Koundé;Clément Lenglet;Benjamin Pavard;Raphaël Varane;Kurt Zouma;N'Golo Kanté|ngolo kante;Thomas Lemar;Paul Pogba;Adrien Rabiot;Moussa Sissoko;Corentin Tolisso;Wissam Ben Yedder|ben yedder|benyedder;Karim Benzema;Kingsley Coman;Ousmane Dembélé;Olivier Giroud;Antoine Griezmann;Kylian Mbappé;Marcus Thuram`)},
+ {id:'q-euro2016',name:'Bleus · Euro 2016',icon:'🇪🇺',time:150,list:SQ(`Hugo Lloris;Steve Mandanda;Benoît Costil;Christophe Jallet;Patrice Evra;Adil Rami;Lucas Digne;Bacary Sagna;Laurent Koscielny;Samuel Umtiti;Eliaquim Mangala;N'Golo Kanté|ngolo kante;Yohan Cabaye;Dimitri Payet;Morgan Schneiderlin;Blaise Matuidi;Paul Pogba;Moussa Sissoko;Antoine Griezmann;Olivier Giroud;André-Pierre Gignac;Anthony Martial;Kingsley Coman`)},
+ {id:'q-atp',name:'N°1 mondiaux ATP',icon:'🎾',time:180,list:SQ(`Ilie Năstase|nastase;John Newcombe;Jimmy Connors;Björn Borg;John McEnroe;Ivan Lendl;Mats Wilander;Stefan Edberg;Boris Becker;Jim Courier;Pete Sampras;Andre Agassi;Thomas Muster;Marcelo Ríos;Carlos Moyá;Yevgeny Kafelnikov;Patrick Rafter;Marat Safin;Gustavo Kuerten;Lleyton Hewitt;Juan Carlos Ferrero;Andy Roddick;Roger Federer;Rafael Nadal|rafa nadal;Novak Djokovic;Andy Murray;Daniil Medvedev;Carlos Alcaraz;Jannik Sinner;Alexander Zverev`)}
+,
+ {id:'q-jul',name:'Jul · top 50',icon:'🎤',song:true,time:300,list:SQ(`Bande organisée;Moulaga;La bandite;Se Grita;J'oublie tout;Avant la douane;Sous la lune;La street;Toto et Ninetta;JCVD;Tchikita;Dybala;Ma jolie;Tu la love;Oh qu'elle est belle;J'ai tout su;Sousou;Italia;La Seleçao|la selecao;Faut pas;Parfum quartier;Bwo;ZOU BISOU;Lova;Pic et pic, alcool et drame;C'est la cité;Mimi;AIR FORCE BLANCHE;Asalto;Europa;En Y;Phénoménal;Mode Akimbo (feat. Jul);Comme d'hab;Pow pow;Drôle de dame;Le classico organisé;La miss;Ma che beauté;Jusqu'à minuit (feat. JuL);Cœur de pirate;Mon bijou;J'fais plaisir à la zone;La Bellavita (feat. Jul);Señora;D'or et de platine;Superstar;Dans ma paranoïa;Amnésia;Dans tes yeux`)},
+ {id:'q-niska',name:'Niska · top 50',icon:'🎤',song:true,time:300,list:SQ(`Maman ne le sait pas (feat. Niska);Réseaux;Balader;Joli bébé;Sapés comme jamais (feat. Niska) - Pilule bleue;Salé;RR 9.1|rr91;Médicament;Chasse à l'homme;MD;Coco;Tuba Life;Bâtiment;Méchant;Adriano;Matuidi Charo (PSG)|matuidi charo;N.I|ni;Siliconé;Mode AV (feat. Niska & Gazo);Elle a mal (feat. Niska);Medellín;Millions d'euros;Collabo;W.L.G|wlg;44;Canon;Sucette (feat. Niska);OG;Du lundi au lundi;On sait jamais;Sans Coeur;Liquide;Criminel (feat. Niska);Sous contrôle;Journée;G.A.N.G|gang;Blue Magic;Paris;Jota;Amour X;B.O.C|boc;Mapess;Mr Sal;Story X;Genkidama;Giuseppe;Allez dehors;De bon matin;Versus;Monte le son`)},
+ {id:'q-sch',name:'SCH · top 50',icon:'🎤',song:true,time:300,list:SQ(`Bande organisée;FADE UP;Je la connais;Fusil;Mode Akimbo (feat. Jul);La danse des bandits;Mayday (feat. Ninho);Le classico organisé;A7;Un monde à l'autre;Autobahn;9 1 1 3|9113|911;Champs-Élysées;Otto;Prêt à partir (feat. Ninho);Mother Fuck;INTERNATIONAL GANGSTAS;Mannschaft (feat. Freeze Corleone);Le code;Marché noir;Cartine Cartier;Allo maman;HS (feat. SCH);R.A.C.|rac;Crack;La vie du binks (feat. Hornet La Frappe, Leto, Sadek, Soprano)|la vie du binks;Bénéfice;Skydweller;Interlude;Loup noir;02:00|0200|2h;Magot;LIF;Comme si;La vie de star;Gomorra;Hier (feat. SCH);Valise;Anarchie;6.45i|645i;Tiki Taka;Ça ira;Corrida;MAC 11;Zone à danger;John Lennon;Bande organisée 2;Liquide;La nuit;L'étoile sur le maillot`)},
+ {id:'q-plk',name:'PLK · top 45',icon:'🎤',song:true,time:300,list:SQ(`Émotif (Booska 1H)|emotif;Attentat;Nouvelles;Pilote;Un peu de haine;Petrouchka (feat. PLK)|petrouchka;Problèmes;Faut pas;Demain;Pocahontas;Ça mène à rien;Confidences;Le classico organisé;Copine;Monégasque;Dingue;Il pleut à Paris;Train de vie (feat. PLK)|train de vie;R.A.F|raf;On sait jamais;Escorte;Tout recommencer (feat. Tessa B)|tout recommencer;Sex Model;Chandon et Moët;Hola;La nuit;All Night;Tu dors ?;Pourtant;A la base;Bénef;Périph;Toute l'année (feat. Timal);Dans les clips;Postiché;Hubert et Saïd;Idiote;Chouchou;Hier (feat. SCH);Cosmos;Mec de cité;Bikini Bottom;Toutes générations;Waow (feat. Nekfeu);Le bruit des applaudissements`)},
+ {id:'q-ninho',name:'Ninho · top 50',icon:'🎤',song:true,time:300,list:SQ(`La vie qu'on mène;Lettre à une femme;Putana;Maman ne le sait pas (feat. Niska);Jefe;Goutte d'eau;Air Max;Elle est bonne sa mère;Grand bain;Zipette;Dis-moi que tu m'aimes;TOUT VA BIEN (feat. Ninho & Naps);Un Poco;Distant;6.3|63;VVS;Vrais;Macaroni (feat. Ninho);Papers;Tes parents (feat. Ninho);Jolie (feat. Ninho);Tout en Gucci;Elle m'a eu;De l'autre côté (feat. Nekfeu);Vérité;M.I.L.S 2.0|mils 2 0|mils 2|mils2;Mamacita;Mon poto - Extrait de la BO de « En Passant Pécho »|mon poto;Ciao;Filon;Coco;C'est carré le S;Gasolina (feat. Ninho);Fendi;Sheitana (feat. Ninho);Eurostar (feat. Central Cee);Rose;Jamais (feat. Dadju);Méchant;Mayday (feat. Ninho);Money (feat. Faouzia);Sans peine;N.I|ni;No love;Elle a mal (feat. Niska);Jusqu'à minuit (feat. JuL);3 singes;Millions;Jeune Lossa;Triple V`)},
+ {id:'q-pnl',name:'PNL · top 50',icon:'🎤',song:true,time:300,list:SQ(`Onizuka;J’comprends pas|jcomprends pas;Au DD;Deux frères;Bené;La misère est si belle;DA;Uranus;A l'ammoniaque;Naha;Jusqu'au dernier gramme;Hasta la vista;91's|91s;Luz de Luna;Le monde ou rien;Blanka;Autre monde;MOWGLI II;Zoulou tchaing;Mexico;Tempête;Chang;J'suis QLF;Je vis je visser;Sur Paname;Menace;Ryuk;Bambina;Dans la légende;Déconnecté;Shenmue;Oh lala;Comme pas deux;Cœurs;Celsius;Kuta ubud;Rebenga;Mira;Tu sais pas;J'suis PNL;Capuche;Humain;Lala;PNL;Lion;Kratos;La vie est belle;Bang;Simba;Dans ta rue`)},
+ {id:'q-damso',name:'Damso · top 50',icon:'🎤',song:true,time:300,list:SQ(`Θ. Macarena;Mwaka Moon;Ε. Signaler;Δ. Dieu ne ment jamais;Feu de bois;Γ. Mosaïque solitaire;N. J Respect R;Tricheur;Pyramide;Σ. MOROSE;RENCONTRE;Alpha;Démons;911;God Bless (feat. Damso);Rêves bizarres (feat. Damso);Dégaine (feat. Damso);Autotune;Pa Pa Paw;Nocif;Smog;LA RUE;Impardonnable;Ipséité - Bonus Track|ipseite;DEUX TOILES DE MER;Silence;Ζ. Kietu;Paris c'est loin;60 années;COEUR EN MIETTES;Du mal à te dire;Α. Nwaar Is The New Black;Triple V;BXL ZOO;Promo (feat. Damso);COEUR DE ICE (feat. Damso & PRINC€);R9R-LINE (feat. Damso)|r9r line|r9rline;BODIES (feat. Damso);Quoi de neuf bébé;BruxellesVie;Noche;LIFE LIFE;B. #QuedusaalVie;Π. VANTABLACK;TU ME RENDS BÊTE;Κ. Kin la belle;Λ. Lové;Graine de sablier;Julien;BPM`)},
+ {id:'q-leto',name:'Leto · top 50',icon:'🎤',song:true,time:300,list:SQ(`2step;Macaroni (feat. Ninho);Tes parents (feat. Ninho);Mapessa (feat. Tiakola);Pineapple;J’crois qu’ils ont pas compris;NO LÈCHE;Train de vie (feat. PLK);A&H|ah|a et h;Ballon D'or;La vie du binks (feat. Hornet La Frappe, Leto, Sadek, Soprano)|la vie du binks;Ride;Busy;Connexion Macabre;17%;Mozart Capitaine Jackson (Episode 2)|mozart capitaine jackson;MATHÉMATIQUE;Mwen An Sa;Tout gâché;Rihanna;Big Meech;Mélodie;Week-end (feat. Leto)|week end;Chaque jour;Biberon;Nouveaux riches (feat. Niska);Ma jolie;Jeu dangereux;SENTIMENTS BILLETS DE 100;Paris c'est magique;Sosa;Immonde;Dans le noir;Double binks (feat. Ninho & Zed)|double binks;Avon Barksdale (feat. Ninho);Chérie coco;Ouais Ouais (feat. Hamza);Tout recommencer;Yeah;Derrière nos tours (feat. Maes);Double Bang 6;Détruire et aimer;TNF;Changer de vie;God Bless;Benzo;Double Bang 5;C'est mort (feat. Leto & RK);Le Nord;Crésus (feat. Leto)`)}
+,
+ {id:'q-pnl-chico',name:'PNL · Le monde Chico',icon:'💿',song:true,time:300,list:SQ(`Le monde ou rien;Sur Paname;Oh lala;J'vends;Abonné;J'suis PNL;Mexico;Porte de Mesrine;Dans ta rue;Laisse;Loin des hommes;Le M;Rebenga;Plus Tony que Sosa;Que la mif;Tempête;Dans la soucoupe`)},
+ {id:'q-pnl-legende',name:'PNL · Dans la légende',icon:'💿',song:true,time:240,list:SQ(`DA;Naha;Dans la légende;Mira;J'suis QLF;La vie est belle;Kratos;Luz de Luna;Tu sais pas;Sheita;Humain;Bambina;Bené;Uranus;Onizuka;Jusqu'au dernier gramme`)},
+ {id:'q-pnl-deux',name:'PNL · Deux frères',icon:'💿',song:true,time:240,list:SQ(`Au DD;Autre monde;Chang;Blanka;91's|91s;A l'ammoniaque|ammoniaque;Celsius;Deux frères;Hasta la vista;Cœurs|coeurs|cœurs;Shenmue;Kuta ubud;Menace;Zoulou tchaing;Déconnecté;La misère est si belle`)},
+ {id:'q-ninho-destin',name:'Ninho · Destin',icon:'💿',song:true,time:300,list:SQ(`Sans peine;La vie qu'on mène;Goutte d'eau;Paris c'est magique;Jeune Lossa;Tokarev;La vivance (feat. Koba LaD);Big Pac;NI;Maman ne le sait pas (feat. Niska);L'ancien;Jamais (feat. Dadju);Jusqu'à minuit (feat. JuL);Putana;À Kinshasa (feat. Fally Ipupa);Zéro paluche (feat. Tito);Money (feat. Faouzia);Outro`)},
+ {id:'q-ninho-mils3',name:'Ninho · M.I.L.S 3',icon:'💿',song:true,time:300,list:SQ(`Intro;M.I.L.S 3|mils 3|mils3;Zipette;Gros vendeurs;Promo (feat. Damso);Mauvais Djo;La puerta;En chien;Centre commercial (feat. Heuss L'enfoiré);Tu sais qu'on est gang (feat. Hös Copperfield);C'était le rap;Lettre à une femme;Every day (feat. Griff);Le jeu (feat. Yaro);Bali;Millésimes;Filon`)},
+ {id:'q-ninho-jefe',name:'Ninho · Jefe',icon:'💿',song:true,time:240,list:SQ(`Intro;Jefe;VVS;Sky Priority;OG;Arme de poing;Vérité;No Life;RER D;YSL;Aïcha;Mood;Athéna;La maison que je voulais;Outro`)},
+ {id:'q-niska-zifu',name:'Niska · Zifukoro',icon:'💿',song:true,time:300,list:SQ(`Zifukoro;Italia;Mustapha Jefferson;Mama Lova;M.L.C|mlc;Savages;Claquer la monnaie;L'ennemi;Gere;Midi minuit;Elle avait son Djo;Tookie;Mauvais payeur;On l'a fait;Oh Bella Ciao;Cala Boca;Revendicateur;Speingof`)},
+ {id:'q-niska-commando',name:'Niska · Commando',icon:'💿',song:true,time:240,list:SQ(`Story X;Réseaux;La wewer;Ah bon ?;Medellín;Salé;Tuba Life;B.O.C|boc;Snapchat;Versus;Twerk dans l'binks;Favélas;Chasse à l'homme;H&M|hm|h et m;D.M.B|dmb;Amour X`)},
+ {id:'q-niska-mrsal',name:'Niska · Mr Sal',icon:'💿',song:true,time:300,list:SQ(`Vrai;Siliconé;La zone est minée;Bâtiment;Mendoza;Du lundi au lundi;Tous les couler;Valise;Méchant;Mr Sal;Moula;Hasta Luego;Tellement gang;Stop;J'suis dans les wayes;Manu le coq;Médicament;Des flingues et des roses`)},
+ {id:'q-sch-jvlivs',name:'SCH · JVLIVS',icon:'💿',song:true,time:300,list:SQ(`Intro - Le déluge|le deluge|intro;VNTM;Pharmacie;Tokarev;Interlude - 420 mètres|420 metres;Otto;Skydweller;Facile;Prêt à partir (feat. Ninho);Mort de rire;Ivresse & Hennessy|ivresse et hennessy;J't'en prie;Interlude - Beretta 92FS|beretta 92fs;Le code;Incompris;Ciel rouge;Bénéfice`)},
+ {id:'q-sch-jvlivs2',name:'SCH · JVLIVS II',icon:'💿',song:true,time:300,list:SQ(`Gibraltar;Marché noir;Fournaise;Aluminium;Mannschaft (feat. Freeze Corleone);Grand bain;Crack;La battue;Zone à danger;Euro;Assoces;Parano;Corrida;Le coup d'avance;Raisons;Plus rien à se dire;Mode Akimbo (feat. Jul);Mafia;Loup noir`)},
+ {id:'q-sch-deo',name:'SCH · Deo Favente',icon:'💿',song:true,time:240,list:SQ(`Comme si;Nino Brown;Allez leur dire;Day Date;MAC 11;Les années de plomb;Pas la paix;J'attends;Ma kush;Poupée russe;6.45i|645i;Slow Mo;La nuit;Ca va;Météore;Temps mort`)},
+ {id:'q-plk-polak',name:'PLK · Polak',icon:'💿',song:true,time:300,list:SQ(`Intro;Le sel;Waow (feat. Nekfeu);Séparer;250;Idiote;Polak;Gozier (feat. Paluch);Bunkoeur;Monégasque;Hier (feat. SCH);Ils nous comprennent pas;Olcho Gvng;Weed;Enfant du hall;Dingue;Sans suite;Émotif (Booska 1H)|emotif`)},
+ {id:'q-plk-mental',name:'PLK · Mental',icon:'💿',song:true,time:300,list:SQ(`Intr100000|intro;Un peu de haine;Arai;Toute l'année (feat. Timal);Hola;Travailler;Nana;Meilleur cauchemar;Tout recommencer (feat. Tessa B);V2V;Corazon (feat. Aladin 135);Le P;Ma génération;Mental;Problèmes;Cartelo (feat. Maes);RS3;TT;Temps perdu`)},
+ {id:'q-plk-enna',name:'PLK · Enna',icon:'💿',song:true,time:300,list:SQ(`Bénef;On sait jamais;Les comptes;Billet d'20;Dégaine de bandit;Dans les clips;C'est mort;Pourtant;Mamie;Alleluia;Chandon et Moët;Calme;La vie c'est marrant;3 en 1;Toutes générations;Au fond d'ma tête;Pilote;Terrible`)},
+ {id:'q-jul-paranoia',name:'Jul · Dans ma paranoïa',icon:'💿',song:true,time:300,list:SQ(`Winners;Malade;Dans mon dél|dans mon del;Grillé;J'oublie tout;Au quartier;Jeune de cité;Sort le cross volé;N'importe quoi;Dans ma paranoïa;Tu la love;T'es pas le seul;C'est trop;Audi volée;Tout seul;Le sang;Mon son vient d'ailleurs`)},
+ {id:'q-jul-myworld',name:'Jul · My World',icon:'💿',song:true,time:300,list:SQ(`Amnésia;Dans la légende;Encore des paroles;Il me faut des billets;Comme d'hab;En Y;Dans l'appart;Pour les taulards;Mamasita;Ghost Rider;Dans le futur;C'est réel;La gâchette;Lova;Mama;Ne m'en voulez pas;Wesh alors;Ils m'ignorent;Pour les vaillants;En place;Mercé`)},
+ {id:'q-jul-machine',name:'Jul · La machine',icon:'💿',song:true,time:420,list:SQ(`Folie;Sousou;Italia;C'est un bonbon;Ça sent bon;Confinement;Pour la street;Toute la ligne;Rentrez pas dans ma tête;Que ça dure;Eh ouais fils;Davai Davai;J'suis pas parti;Vatos Locos;Toi-même tu sais;J'ai tout essayé;Je suis pas ton pote;En cas de...|en cas de;Bravo;Fais tes comptes;Veste Quechua;Ce soir;Toute la nuit;Pas méchant;Laisse-moi là seul;Pourquoi tu mens ?;Grande;Zubrowska;Fait d'or;MacBook`)},
+ {id:'q-damso-bf',name:'Damso · Batterie faible',icon:'💿',song:true,time:240,list:SQ(`Périscope;Débrouillard;Exutoire;Quotidien de baisé;Sombre;QuedelaVie;Amnésie;Graine de sablier;Beautiful;BruxellesVie;Autotune;Monde`)},
+ {id:'q-damso-ips',name:'Damso · Ipséité',icon:'💿',song:true,time:240,list:SQ(`Nwaar Is The New Black;#QuedusaalVie;Mosaïque solitaire;Dieu ne ment jamais;Signaler;Kietu;Gova;Macarena;Peur d'être père;Kin la belle;Lové;Noob Saibot;J Respect R;Une âme pour deux`)},
+ {id:'q-damso-litho',name:'Damso · Lithopédion',icon:'💿',song:true,time:300,list:SQ(`Introduction (Damso / Lithopédion)|introduction|intro;Festival de rêves;Baltringue;Julien;Silence;Feu de bois;Même issue;Smog;60 années;Aux paradis;Dix leurres;NMI;Perplexe;Tard la night;Noir meilleur;William;Ipséité - Bonus Track|ipseite;Humains - Bonus Track|humains`)},
+ {id:'q-leto-ts2',name:'Leto · Trap$tar 2',icon:'💿',song:true,time:300,list:SQ(`Choses à dire;Espèce;Balmain;Tu déconnes (feat. Rim'K);Sapologue;A&H|ah|a et h;TerrainHoraireBoloss|terrain horaire boloss;Tes parents (feat. Ninho);Hall à la scène;Bang;Pdv (feat. DA Uzi);Bitume;Pure (feat. Sadek);Adios;Trafic;Kiffe la mode (feat. Naza & Tiakola);Bonbonne`)}
+].map(mkQuiz);
+/* ===== MINI-JEU : THE MIND (3 niveaux, coop, nombre pair de joueurs) ===== */
+const MD_LV=3;
+function Mc({v,s='md',dim}){const z={sm:'h-12 w-9 text-lg',md:'h-20 w-14 text-3xl',lg:'h-32 w-24 text-6xl'}[s];return <div className={`${z} grid place-items-center rounded-xl border-2 font-bold ${dim?'opacity-50':''}`} style={{background:'linear-gradient(160deg,#1b1f42,#0b0d24)',borderColor:'#22d3ee',color:'#e0f2fe',boxShadow:s==='lg'?'0 0 40px -8px rgba(34,211,238,.6)':'none'}}>{v}</div>}
+const MD={id:'themind',name:'The Mind',icon:'🧠',minPlayers:4,maxPlayers:8,even:true,sub:'Coop · 4 à 8 joueurs (nombre pair)',
+ init(players){const base={order:players.map(p=>p.id),lives:Math.min(players.length,4),sh:1,n:0};return MD.deal(base,1,players,'Niveau 1 : regardez vos cartes, puis tout le monde se déclare prêt.')},
+ deal(g,level,ps,msg){const d=shuffle(Array.from({length:100},(_,i)=>i+1)),hands={};ps.forEach(p=>{hands[p.id]=d.splice(0,level).sort((a,b)=>a-b)});return{...g,level,hands,pile:[],last:0,lastAt:Date.now(),ready:{},votes:{},phase:'ready',n:g.n+1,msg}},
+ next(g,ps){if(g.level>=MD_LV)return{...g,phase:'won',msg:'🎉 Bravo ! Vous avez réussi tous les niveaux !'};
+  const lv=g.level+1;let lives=g.lives,sh=g.sh,rw='';if([2,5,8].includes(lv)){sh++;rw=' (+1 ⭐)'}if([3,6,9].includes(lv)){lives++;rw=' (+1 ❤️)'}
+  return MD.deal({...g,lives,sh},lv,ps,'Niveau '+g.level+' réussi ! Niveau '+lv+rw+' : tout le monde se déclare prêt.')},
+ setReady(g,ids){const ready={...g.ready};ids.forEach(k=>{ready[k]=true});return g.order.every(k=>ready[k])?{...g,ready,phase:'play',lastAt:Date.now(),n:g.n+1,msg:'Silence… jouez vos cartes dans l’ordre croissant.'}:{...g,ready,n:g.n+1}},
+ play(g,id,ps){const h=g.hands[id];if(g.phase!=='play'||!h||!h.length)return g;const card=h[0],p=ps.find(x=>x.id===id),hands={};let low=[];
+  g.order.forEach(k=>{const hh=k===id?h.slice(1):g.hands[k];low=low.concat(hh.filter(c=>c<card));hands[k]=hh.filter(c=>c>card)});
+  let ng={...g,hands,pile:[...g.pile,{v:card,by:id,bad:low.length>0}],last:card,lastAt:Date.now(),n:g.n+1,votes:{},msg:p.nickname+' joue le '+card};
+  if(low.length){const lives=g.lives-1;ng={...ng,lives,msg:'💥 '+p.nickname+' a joué le '+card+' alors que '+low.sort((a,b)=>a-b).join(', ')+' étaient plus bas !'};if(lives<=0)return{...ng,phase:'lost',msg:ng.msg+' Plus de vies…'}}
+  return Object.values(hands).every(x=>!x.length)?MD.next(ng,ps):ng},
+ vote(g,id,ps){if(g.phase!=='play'||g.sh<1)return g;const votes={...g.votes};if(votes[id])delete votes[id];else votes[id]=true;
+  if(g.order.every(k=>votes[k])){const out=[],hands={};g.order.forEach(k=>{const h=g.hands[k];if(h.length)out.push(h[0]);hands[k]=h.slice(1)});
+   const ng={...g,hands,sh:g.sh-1,votes:{},n:g.n+1,msg:'⭐ Shuriken : cartes écartées '+out.sort((a,b)=>a-b).join(', ')};
+   return Object.values(hands).every(x=>!x.length)?MD.next(ng,ps):ng}
+  return{...g,votes,n:g.n+1}},
+ act(g,a,ps){if(a.type==='ready'&&g.phase==='ready')return MD.setReady(g,[a.id]);if(a.type==='play')return MD.play(g,a.id,ps);if(a.type==='star')return MD.vote(g,a.id,ps);return g},
+ auto(g,ps){const bots=ps.filter(p=>p.bot);if(!bots.length)return null;
+  if(g.phase==='ready'){const nb=bots.filter(b=>!g.ready[b.id]);return nb.length?{delay:800,next:x=>MD.setReady(x,nb.map(b=>b.id))}:null}
+  if(g.phase!=='play')return null;
+  if(g.order.some(k=>g.votes[k]&&!bots.find(b=>b.id===k))){const nb=bots.filter(b=>!g.votes[b.id]);if(nb.length)return{delay:900,next:x=>{let y=x;nb.forEach(b=>{if(y.phase==='play'&&!y.votes[b.id])y=MD.vote(y,b.id,ps)});return y}}}
+  const cand=bots.filter(b=>g.hands[b.id].length);if(!cand.length)return null;
+  const due=cand.map(b=>({b,t:g.lastAt+(g.hands[b.id][0]-g.last)*200+700+Math.random()*500})).sort((a,b)=>a.t-b.t)[0];
+  return{delay:Math.max(0,due.t-Date.now()),next:x=>MD.play(x,due.b.id,ps)}},
+ TvView({room,g,exit}){const ps=room.players,last=g.pile[g.pile.length-1],end=g.phase==='won'||g.phase==='lost';
+  return <main className="mx-auto flex max-w-5xl flex-col gap-4 p-6"><div className="flex items-center justify-between"><Logo/><span className="rounded-full bg-v/20 px-5 py-2 text-xl font-semibold text-c">🧠 Niveau {g.level} / {MD_LV}</span></div>
+   <div className="card flex items-center justify-around p-4 text-3xl"><span>{g.lives>0?'❤️'.repeat(g.lives):'💀'}</span><span>⭐ ×{g.sh}</span></div>
+   <div className="card grid place-items-center gap-4 p-8">{last?<div key={g.pile.length} className="pop"><Mc v={last.v} s="lg"/></div>:<div className="grid h-32 w-24 place-items-center rounded-xl border-2 border-dashed border-white/20 text-slate-600">0</div>}<p className="text-center text-xl font-semibold">{g.msg}</p></div>
+   <div className="flex flex-wrap justify-center gap-2">{g.pile.slice(-12).map((c,i)=>{const p=ps.find(x=>x.id===c.by);return <div key={i} className="flex flex-col items-center gap-1"><Mc v={c.v} s="sm" dim={c.bad}/><Avatar id={p.avatar} size={20}/></div>})}</div>
+   <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">{ps.map(p=>{const h=g.hands[p.id]||[];return <div key={p.id} className="card flex flex-col items-center gap-2 p-3"><Avatar id={p.avatar} size={44}/><span className="max-w-full truncate font-semibold">{p.nickname}</span>{g.phase==='ready'?<span>{g.ready[p.id]?'✅ Prêt':'⏳'}</span>:<span className="text-c">{h.length} carte{h.length>1?'s':''}</span>}{g.votes[p.id]&&<span>⭐ d’accord</span>}</div>})}</div>
+   {end?<div className="card pop flex flex-col items-center gap-3 p-6"><p className="text-3xl font-bold">{g.phase==='won'?'🏆 Victoire collective !':'💀 Défaite…'}</p><Btn onClick={exit}>Retour au lobby</Btn></div>:<p className="text-center text-sm text-slate-500">Ouvre « Vue joueur » pour jouer tes cartes depuis le mobile.</p>}</main>},
+ PlayerView({room,player,g,act}){const me=player.id,ps=room.players;if(!(me in g.hands))return <p className="p-10 text-center text-slate-400">Tu ne participes pas à cette partie.</p>;
+  const h=g.hands[me],ask=g.order.filter(k=>g.votes[k]&&k!==me).map(k=>ps.find(p=>p.id===k).nickname),end=g.phase==='won'||g.phase==='lost';
+  return <main className="mx-auto flex min-h-[85vh] max-w-md flex-col gap-3 px-4 py-5"><header className="flex items-center justify-between"><div className="flex items-center gap-3"><Avatar id={player.avatar} size={44}/><b>{player.nickname}</b></div><span className="rounded-full bg-white/5 px-3 py-1 text-sm">🧠 {g.level}/{MD_LV}</span></header>
+   <div className="card flex items-center justify-around p-3 text-xl"><span>{g.lives>0?'❤️'.repeat(g.lives):'💀'}</span><span>⭐ ×{g.sh}</span></div>
+   <div className="card p-3 text-center text-sm font-semibold">{g.msg}</div>
+   <div className="card flex flex-1 flex-col items-center justify-center gap-4 p-5">{h.length?<><p className="text-sm text-slate-400">Ta main ({h.length})</p>
+    <button disabled={g.phase!=='play'} onClick={()=>act({type:'play',id:me})} className="transition active:scale-95 disabled:opacity-60"><Mc v={h[0]} s="lg"/></button>
+    <div className="flex flex-wrap justify-center gap-2">{h.slice(1).map(c=><Mc key={c} v={c} s="md" dim/>)}</div>
+    {g.phase==='play'&&<p className="text-center text-xs text-slate-500">Touche ta plus petite carte quand tu penses que c’est le moment.</p>}</>:<p className="text-lg text-slate-300">Plus de cartes — patiente 🤫</p>}</div>
+   {g.phase==='ready'&&<Btn disabled={!!g.ready[me]} onClick={()=>act({type:'ready',id:me})}>{g.ready[me]?'✅ En attente des autres':'Je suis prêt(e)'}</Btn>}
+   {g.phase==='play'&&g.sh>0&&<Btn v="s" onClick={()=>act({type:'star',id:me})}>{g.votes[me]?'⭐ Annuler ma demande':'⭐ Demander un shuriken'}{ask.length?' ('+ask.join(', ')+' d’accord)':''}</Btn>}
+   {end&&<div className="card pop p-5 text-center text-2xl font-bold">{g.phase==='won'?'🏆 Victoire !':'💀 Défaite…'}</div>}</main>}
+};
+const cl7=g=>JSON.parse(JSON.stringify(g));
+const F7_T=100;
+const f7Blank=()=>({nums:[],mods:[],sc:false,st:'on',f7:false});
+const f7Deck=()=>{const d=[{k:'n',v:0}];for(let n=1;n<=12;n++)for(let i=0;i<n;i++)d.push({k:'n',v:n});['+2','+4','+6','+8','+10','x2'].forEach(m=>d.push({k:'m',v:m}));['freeze','f3','sc'].forEach(s=>{for(let i=0;i<3;i++)d.push({k:'s',v:s})});return shuffle(d)};
+const f7Sum=q=>q.nums.reduce((s,c)=>s+c,0);
+const f7Score=q=>{if(q.st==='bust')return 0;let s=f7Sum(q);if(q.mods.includes('x2'))s*=2;q.mods.forEach(m=>{if(m[0]==='+')s+=Number(m.slice(1))});if(q.f7)s+=15;return s};
+const f7Targets=g=>g.order.filter(i=>g.pl[i].st==='on');
+const f7Draw=g=>{if(!g.deck.length){g.deck=shuffle(g.disc);g.disc=[]}return g.deck.pop()};
+function f7Give(g,id,c,def){const q=g.pl[id],nm=g.nm[id];if(!c)return;
+ if(c.k==='n'){if(q.nums.includes(c.v)){if(q.sc){q.sc=false;g.disc.push(c,{k:'s',v:'sc'});g.msg=`${nm} pioche un doublon de ${c.v}, Seconde Chance le sauve !`}else{q.st='bust';g.disc.push(c);g.msg=`💥 ${nm} pioche un doublon de ${c.v} et saute !`}}else{q.nums.push(c.v);g.msg=`${nm} retourne un ${c.v}`;if(q.nums.length>=7){q.f7=true;g.over7=true;g.msg=`🎉 ${nm} réussit un FLIP 7 (+15) !`}}}
+ else if(c.k==='m'){q.mods.push(c.v);g.msg=`${nm} reçoit le bonus ${c.v}`}
+ else if(c.v==='sc'){if(!q.sc){q.sc=true;g.msg=`${nm} garde une Seconde Chance 🛡️`}else{const o=g.order.find(i=>i!==id&&g.pl[i].st==='on'&&!g.pl[i].sc);if(o){g.pl[o].sc=true;g.msg=`${nm} donne sa Seconde Chance à ${g.nm[o]}`}else{g.disc.push(c);g.msg=`${nm} défausse une Seconde Chance`}}}
+ else{g.disc.push(c);if(def)def.push({t:c.v,by:id});else g.pend={t:c.v,by:id};g.msg=`${nm} pioche ${c.v==='freeze'?'❄️ Stop':'3️⃣ Trois à la suite'}`}}
+function f7Res(g,tid){const t=g.pend.t,by=g.pend.by,tq=g.pl[tid];g.pend=null;
+ if(t==='freeze'){tq.st='freeze';g.msg=`❄️ ${g.nm[by]} gèle ${g.nm[tid]} : ${f7Score(tq)} pts mis à l’abri`;return}
+ const def=[],lg=[`3️⃣ ${g.nm[tid]} doit piocher 3 cartes`];
+ for(let i=0;i<3&&tq.st==='on'&&!g.over7;i++){f7Give(g,tid,f7Draw(g),def);lg.push(g.msg)}
+ if(!g.over7)g.defer.push(...def);g.msg=lg.join(' · ')}
+function f7Pend(g){if(f7Targets(g).length){g.phase='target';g.msg=`${g.nm[g.pend.by]} doit choisir une cible (${g.pend.t==='freeze'?'❄️ Stop':'3️⃣ Trois à la suite'})`;return g}g.pend=null;return f7Cont(g)}
+function f7Cont(g){if(g.over7)return f7End(g);if(g.defer.length){g.pend=g.defer.shift();return f7Pend(g)}return f7Advance(g)}
+function f7Advance(g){const n=g.order.length,k=g.order.indexOf(g.cur);for(let j=1;j<=n;j++){const id=g.order[(k+j)%n];if(g.pl[id].st==='on'){g.cur=id;g.phase='play';return g}}return f7End(g)}
+function f7End(g){g.order.forEach(id=>{const q=g.pl[id];g.total[id]+=f7Score(q);q.nums.forEach(v=>g.disc.push({k:'n',v}));q.mods.forEach(v=>g.disc.push({k:'m',v}));if(q.sc)g.disc.push({k:'s',v:'sc'})});
+ const mx=Math.max(...g.order.map(i=>g.total[i])),top=g.order.filter(i=>g.total[i]===mx);g.pend=null;g.defer=[];
+ if(mx>=F7_T&&top.length===1){g.phase='over';g.win=top[0];g.msg=(g.over7?g.msg+' · ':'')+'Fin de la partie !'}
+ else{g.phase='roundEnd';g.msg=(g.over7?g.msg+' · ':'')+'Fin de la manche'+(mx>=F7_T?' (égalité en tête : on rejoue)':'')}
+ return g}
+const FL7={
+ id:'flip7',name:'Flip 7',icon:'🃏',minPlayers:3,maxPlayers:8,sub:'Chance · 3 à 8 joueurs · 100 pts',
+ init(players){const pl={},total={},nm={};players.forEach(p=>{pl[p.id]=f7Blank();total[p.id]=0;nm[p.id]=p.nickname});const order=players.map(p=>p.id),cur=order[1%order.length];
+  return{deck:f7Deck(),disc:[],order,pl,total,nm,rd:1,dealer:0,cur,phase:'play',pend:null,defer:[],over7:false,win:null,msg:`Manche 1 : ${nm[cur]} commence`}},
+ auto(g,ps){if(g.phase==='play'){const p=ps.find(x=>x.id===g.cur);return p&&p.bot?{delay:1100,next:x=>FL7.bot(x,ps)}:null}
+  if(g.phase==='target'){const p=ps.find(x=>x.id===g.pend.by);return p&&p.bot?{delay:1100,next:x=>FL7.botTarget(x)}:null}
+  if(g.phase==='roundEnd')return{delay:5000,next:x=>FL7.nextRound(x)};return null},
+ nextRound(g){g=cl7(g);g.rd++;g.dealer=(g.dealer+1)%g.order.length;g.order.forEach(i=>{g.pl[i]=f7Blank()});g.over7=false;g.pend=null;g.defer=[];g.cur=g.order[(g.dealer+1)%g.order.length];g.phase='play';g.msg=`Manche ${g.rd} : ${g.nm[g.cur]} commence`;return g},
+ bot(g,ps){const id=g.cur,q=g.pl[id],sm=f7Sum(q);const dup=g.deck.filter(c=>c.k==='n'&&q.nums.includes(c.v)).length,pr=dup/Math.max(1,g.deck.length);
+  const stay=q.nums.length>0&&(q.sc?sm>=40:(sm>=30||(pr>0.2&&sm>=12)));return FL7.act(g,{type:stay?'stay':'hit',id},ps)},
+ botTarget(g){const by=g.pend.by,t=f7Targets(g),opp=t.filter(i=>i!==by);let pick;
+  if(g.pend.t==='freeze')pick=t.includes(by)&&f7Score(g.pl[by])>=20?by:(opp.length?opp.reduce((a,b)=>f7Score(g.pl[b])>f7Score(g.pl[a])?b:a):by);
+  else pick=opp.length?opp.reduce((a,b)=>g.pl[b].nums.length>g.pl[a].nums.length?b:a):by;
+  return FL7.act(g,{type:'target',id:by,target:pick},[])},
+ act(g,a,ps){
+  if(g.phase==='play'&&a.id===g.cur){
+   if(a.type==='hit'){g=cl7(g);f7Give(g,a.id,f7Draw(g),null);return g.pend?f7Pend(g):f7Cont(g)}
+   if(a.type==='stay'&&g.pl[a.id].nums.length){g=cl7(g);g.pl[a.id].st='stay';g.msg=`✋ ${g.nm[a.id]} reste avec ${f7Score(g.pl[a.id])} pts`;return f7Cont(g)}}
+  if(g.phase==='target'&&a.type==='target'&&a.id===g.pend.by&&f7Targets(g).includes(a.target)){g=cl7(g);f7Res(g,a.target);return f7Cont(g)}
+  return g},
+ TvView:null,PlayerView:null};
+const trOpts=g=>{const o=[],used=new Set(g.rev.map(r=>r.k));
+ g.center.forEach((v,i)=>{if(v!=null&&!used.has('c'+i))o.push({k:'c'+i,type:'center',i,v})});
+ g.order.forEach(id=>{const h=g.hands[id],ix=h.map((_,i)=>i).filter(i=>!used.has('h'+id+':'+i));if(!ix.length)return;const lo=ix[0],hi=ix[ix.length-1];
+  o.push({k:'h'+id+':'+lo,type:'hand',id,idx:lo,side:'lo',v:h[lo]});if(hi!==lo)o.push({k:'h'+id+':'+hi,type:'hand',id,idx:hi,side:'hi',v:h[hi]})});return o};
+const TRIO={
+ id:'trio',name:'Trio',icon:'🎴',minPlayers:3,maxPlayers:6,sub:'Mémoire · 3 à 6 joueurs',
+ init(players){const n=players.length,hn={3:9,4:7,5:6,6:5}[n]||5,d=shuffle(Array.from({length:36},(_,i)=>i%12+1)),hands={},trios={},nm={};
+  players.forEach(p=>{hands[p.id]=d.splice(0,hn).sort((a,b)=>a-b);trios[p.id]=[];nm[p.id]=p.nickname});
+  const st=players[Math.floor(Math.random()*n)];return{order:players.map(p=>p.id),hands,center:d,trios,nm,cur:st.id,rev:[],mem:{},phase:'turn',res:null,win:null,msg:`${st.nickname} commence`}},
+ auto(g,ps){if(g.phase==='over')return null;if(g.phase==='show')return{delay:2200,next:x=>TRIO.settle(x)};
+  const p=ps.find(x=>x.id===g.cur);return p&&p.bot?{delay:1200,next:x=>TRIO.bot(x,ps)}:null},
+ reveal(g,o){g=cl7(g);const n=g.nm[g.cur];g.rev.push(o);g.mem[o.k]=o.v;
+  if(g.rev.length>1&&o.v!==g.rev[0].v){g.phase='show';g.res='miss';g.msg=`${n} révèle un ${o.v} ≠ ${g.rev[0].v} : raté !`}
+  else if(g.rev.length===3){g.phase='show';g.res='trio';g.msg=`🎉 ${n} réussit un TRIO de ${o.v} !`}
+  else g.msg=`${n} révèle un ${o.v}…`;return g},
+ settle(g){g=cl7(g);const id=g.cur;
+  if(g.res==='trio'){const v=g.rev[0].v;
+   g.rev.forEach(r=>{if(r.type==='center'){g.center[r.i]=null;delete g.mem['c'+r.i]}});
+   const bh={};g.rev.filter(r=>r.type==='hand').forEach(r=>{(bh[r.id]=bh[r.id]||[]).push(r.idx)});
+   Object.keys(bh).forEach(h=>{bh[h].sort((a,b)=>b-a).forEach(i=>g.hands[h].splice(i,1));Object.keys(g.mem).forEach(k=>{if(k.startsWith('h'+h+':'))delete g.mem[k]})});
+   g.trios[id].push(v);g.rev=[];g.res=null;
+   if(v===7||g.trios[id].length>=3){g.phase='over';g.win=[id];g.msg=v===7?`🏆 ${g.nm[id]} a le trio de 7 : victoire immédiate !`:`🏆 ${g.nm[id]} a 3 trios !`;return g}
+   if(g.center.every(c=>c==null)&&g.order.every(i=>!g.hands[i].length)){const mx=Math.max(...g.order.map(i=>g.trios[i].length));g.win=g.order.filter(i=>g.trios[i].length===mx);g.phase='over';g.msg='Plus de cartes : la partie s’arrête';return g}}
+  g.rev=[];g.res=null;g.cur=g.order[(g.order.indexOf(id)+1)%g.order.length];g.phase='turn';g.msg=`Au tour de ${g.nm[g.cur]}`;return g},
+ bot(g,ps){const p=ps.find(x=>x.id===g.cur),o=trOpts(g),kn=x=>x.type==='hand'&&x.id===p.id?x.v:g.mem[x.k],rnd=a=>a[Math.floor(Math.random()*a.length)];let pick=null;
+  if(!g.rev.length){const cnt={};o.forEach(x=>{const v=kn(x);if(v!=null)cnt[v]=(cnt[v]||0)+1});const good=o.filter(x=>{const v=kn(x);return v!=null&&cnt[v]>=2});
+   if(good.length&&Math.random()<0.7)pick=good[0];else{const unk=o.filter(x=>kn(x)==null);pick=unk.length?rnd(unk):rnd(o)}}
+  else{const v=g.rev[0].v,m=o.filter(x=>kn(x)===v);if(m.length)pick=m[0];else{const unk=o.filter(x=>kn(x)==null);pick=rnd(unk.length?unk:o)}}
+  return pick?TRIO.reveal(g,pick):g},
+ act(g,a,ps){if(g.phase!=='turn'||a.type!=='reveal'||a.id!==g.cur)return g;const o=trOpts(g).find(x=>x.k===a.k);return o?TRIO.reveal(g,o):g},
+ TvView:null,PlayerView:null};
+const F7ST={bust:'💥 Saute',stay:'✋ Reste',freeze:'❄️ Gelé',on:''};
+const F7C=v=>`hsl(${(v*29+200)%360} 65% 42%)`;
+function F7Chip({t,v}){const st=t==='n'?{background:F7C(v),color:'#fff'}:t==='m'?{background:'#f59e0b',color:'#1f1a2e'}:{background:'#22d3ee',color:'#07081a'};return <span className='flex h-11 min-w-[2rem] items-center justify-center rounded-lg px-2 text-lg font-bold shadow' style={st}>{v}</span>}
+function F7Row({p,g,sm}){const q=g.pl[p.id];return <div className={`card p-3 ${g.cur===p.id&&g.phase==='play'?'ring-2 ring-c glowc':''} ${q.st==='bust'?'opacity-60':''}`}><div className='flex items-center gap-3'><Avatar id={p.avatar} size={sm?36:48}/><b className='flex-1 truncate'>{p.nickname}</b><span className='text-xs'>{q.f7?'🎉 FLIP 7':F7ST[q.st]}</span><span className='font-bold text-c'>{g.total[p.id]} pts</span></div><div className='mt-2 flex min-h-[2.75rem] flex-wrap gap-1.5'>{q.nums.map((v,i)=><F7Chip key={'n'+i} t='n' v={v}/>)}{q.mods.map((v,i)=><F7Chip key={'m'+i} t='m' v={v}/>)}{q.sc&&<F7Chip t='s' v='🛡️'/>}</div><div className='mt-1 text-right text-xs text-slate-400'>Manche : {f7Score(q)} pts · {q.nums.length}/7</div></div>}
+function F7Tv({room,g,exit}){return <main className='mx-auto max-w-[1600px] space-y-5 p-6 lg:p-10'><div className='flex items-center justify-between'><Logo/><span className='rounded-full bg-v/20 px-5 py-2 text-xl font-semibold text-c'>Manche {g.rd} · objectif {F7_T} pts</span></div><div className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>{room.players.map(p=><F7Row key={p.id} p={p} g={g}/>)}</div><div className='card p-5 text-center text-xl font-semibold'>{g.msg}</div>{g.phase==='roundEnd'&&<p className='text-center text-slate-400'>Nouvelle manche dans quelques secondes…</p>}{g.phase==='over'&&<div className='card pop flex flex-col items-center gap-3 p-6 text-center'><p className='text-3xl font-bold'>🏆 <span className='tg'>{g.nm[g.win]}</span> gagne avec {g.total[g.win]} pts</p><Btn onClick={exit}>Retour au lobby</Btn></div>}{g.phase==='play'&&<p className='text-center text-sm text-slate-500'>Ouvre « Vue joueur » pour piocher ou rester depuis le mobile · Pioche : {g.deck.length} cartes</p>}</main>}
+function F7Pv({room,player,g,act}){const me=player.id;if(!(me in g.pl))return <main className='p-8 text-center text-slate-400'>Tu ne participes pas à cette partie.</main>;const q=g.pl[me],mine=g.phase==='play'&&g.cur===me,tg=g.phase==='target'&&g.pend&&g.pend.by===me;
+ return <main className='mx-auto flex min-h-[85vh] max-w-md flex-col gap-4 px-4 py-5'><header className='flex items-center justify-between'><div className='flex items-center gap-3'><Avatar id={player.avatar} size={44}/><b>{player.nickname}</b></div><span className='rounded-full bg-white/5 px-3 py-1 text-sm'>Manche {g.rd} · objectif {F7_T}</span></header><F7Row p={player} g={g} sm/><div className='card p-3 text-center text-sm font-semibold'>{mine?'À toi : pioche ou reste !':g.msg}</div>{mine&&<div className={`grid gap-3 ${q.nums.length?'grid-cols-2':'grid-cols-1'}`}><Btn big onClick={()=>act({type:'hit',id:me})}>🃏 Piocher</Btn>{q.nums.length>0&&<Btn big v='s' onClick={()=>act({type:'stay',id:me})}>✋ Rester</Btn>}</div>}{tg&&<div className='card flex flex-col gap-2 p-4'><p className='text-center font-semibold'>Choisis une cible : {g.pend.t==='freeze'?'❄️ Stop':'3️⃣ Trois à la suite'}</p>{f7Targets(g).map(id=><Btn key={id} v='g' onClick={()=>act({type:'target',id:me,target:id})}>{g.nm[id]}{id===me?' (moi)':''}</Btn>)}</div>}{g.phase==='over'&&<div className='card pop p-4 text-center text-xl font-bold'>🏆 {g.nm[g.win]} gagne !</div>}<h3 className='text-sm uppercase tracking-widest text-slate-400'>Adversaires</h3>{room.players.filter(p=>p.id!==me&&p.id in g.pl).map(p=><F7Row key={p.id} p={p} g={g} sm/>)}</main>}
+FL7.TvView=F7Tv;FL7.PlayerView=F7Pv;
+const TRC=v=>`hsl(${(v*47)%360} 70% 38%)`;
+function TrCard({v,sm,hot,onClick}){const w=sm?'h-14 w-10 text-lg':'h-24 w-16 text-3xl',face=v!=null;return <button onClick={onClick||undefined} disabled={!onClick} className={`${w} flex shrink-0 items-center justify-center rounded-xl border-2 font-bold shadow-lg transition ${hot?'-translate-y-1 glowc':''} ${onClick?'cursor-pointer hover:-translate-y-1':''}`} style={face?{background:'#fdf6e3',borderColor:hot?'#22d3ee':TRC(v),color:TRC(v)}:{background:'linear-gradient(135deg,#4c1d95,#1e3a8a)',borderColor:hot?'#22d3ee':'rgba(255,255,255,.25)',color:'rgba(255,255,255,.35)'}}>{face?v:'?'}</button>}
+function TrChips({list}){return <div className='flex flex-wrap gap-1'>{list.map((v,i)=><span key={i} className='rounded-lg px-2 py-1 text-xs font-bold text-white' style={{background:TRC(v)}}>{v}·{v}·{v}</span>)}</div>}
+function TrTv({room,g,exit}){const rk=new Set(g.rev.map(r=>r.k));
+ return <main className='mx-auto max-w-[1600px] space-y-5 p-6 lg:p-10'><div className='flex items-center justify-between'><Logo/><span className='rounded-full bg-v/20 px-5 py-2 text-xl font-semibold text-c'>Trio · 3 trios ou le trio de 7</span></div><div className='card p-5'><p className='mb-3 text-sm uppercase tracking-widest text-slate-400'>Centre</p><div className='flex flex-wrap gap-2'>{g.center.map((v,i)=>v==null?<div key={i} className='h-24 w-16 rounded-xl border border-dashed border-white/10'/>:<TrCard key={i} v={rk.has('c'+i)?v:null} hot={rk.has('c'+i)}/>)}</div></div><div className='grid gap-4 md:grid-cols-2 xl:grid-cols-3'>{room.players.map(p=><div key={p.id} className={`card p-4 ${g.cur===p.id&&g.phase!=='over'?'ring-2 ring-c glowc':''}`}><div className='mb-3 flex items-center gap-3'><Avatar id={p.avatar} size={44}/><b className='flex-1 truncate'>{p.nickname}</b><span className='text-sm text-slate-400'>{g.trios[p.id].length} trio(s)</span></div><TrChips list={g.trios[p.id]}/><div className='mt-3 flex flex-wrap gap-1.5'>{g.hands[p.id].map((v,i)=><TrCard key={i} sm v={rk.has('h'+p.id+':'+i)?v:null} hot={rk.has('h'+p.id+':'+i)}/>)}</div></div>)}</div><div className='card p-5 text-center text-xl font-semibold'>{g.msg}</div>{g.phase==='over'&&<div className='card pop flex flex-col items-center gap-3 p-6 text-center'><p className='text-3xl font-bold'>🏆 <span className='tg'>{g.win.map(i=>g.nm[i]).join(' & ')}</span> gagne{g.win.length>1?'nt':''} !</p><Btn onClick={exit}>Retour au lobby</Btn></div>}{g.phase==='turn'&&<p className='text-center text-sm text-slate-500'>Ouvre « Vue joueur » pour révéler des cartes depuis le mobile.</p>}</main>}
+function TrPv({room,player,g,act}){const me=player.id;if(!g.order.includes(me))return <main className='p-8 text-center text-slate-400'>Tu ne participes pas à cette partie.</main>;
+ const mine=g.cur===me&&g.phase==='turn',o=trOpts(g),rk=new Set(g.rev.map(r=>r.k)),find=(id,side)=>o.find(x=>x.type==='hand'&&x.id===id&&x.side===side),go=k=>act({type:'reveal',id:me,k});
+ return <main className='mx-auto flex min-h-[85vh] max-w-md flex-col gap-4 px-4 py-5'><header className='flex items-center justify-between'><div className='flex items-center gap-3'><Avatar id={player.avatar} size={44}/><b>{player.nickname}</b></div><span className='rounded-full bg-white/5 px-3 py-1 text-sm'>{g.trios[me].length} trio(s)</span></header><div className='card p-3 text-center text-sm font-semibold'>{mine?'À toi ! Révèle une carte ci-dessous':g.msg}</div>{g.rev.length>0&&<div className='card flex justify-center gap-2 p-3'>{g.rev.map(r=><TrCard key={r.k} v={r.v} hot/>)}</div>}<section><h3 className='mb-2 text-sm uppercase tracking-widest text-slate-400'>Centre</h3><div className='flex flex-wrap gap-1.5'>{g.center.map((v,i)=>v==null?<div key={i} className='h-14 w-10 rounded-xl border border-dashed border-white/10'/>:<TrCard key={i} sm v={rk.has('c'+i)?v:null} hot={rk.has('c'+i)} onClick={mine&&!rk.has('c'+i)?()=>go('c'+i):null}/>)}</div></section><section className='flex flex-col gap-2'><h3 className='text-sm uppercase tracking-widest text-slate-400'>Mains des joueurs</h3>{room.players.map(p=>{const lo=find(p.id,'lo'),hi=find(p.id,'hi');return <div key={p.id} className='card flex items-center gap-2 p-2'><Avatar id={p.avatar} size={32}/><span className='flex-1 truncate text-sm font-semibold'>{p.id===me?'Moi':p.nickname} <span className='text-slate-500'>({g.hands[p.id].length})</span></span><button disabled={!mine||!lo} onClick={()=>go(lo.k)} className='rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold disabled:opacity-30'>▼ Min</button><button disabled={!mine||!hi} onClick={()=>go(hi.k)} className='rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold disabled:opacity-30'>▲ Max</button></div>})}</section><section><h3 className='mb-2 text-sm uppercase tracking-widest text-slate-400'>Ma main</h3><div className='flex flex-wrap gap-1.5'>{g.hands[me].map((v,i)=><TrCard key={i} sm v={v} hot={rk.has('h'+me+':'+i)}/>)}</div></section>{g.phase==='over'&&<div className='card pop p-4 text-center text-xl font-bold'>🏆 {g.win.map(i=>g.nm[i]).join(' & ')}</div>}</main>}
+TRIO.TvView=TrTv;TRIO.PlayerView=TrPv;
+const GAMES=[S6,CN,SJ,MD,FL7,TRIO,...QUIZ];
+function Tv(p){return p.room&&p.room.status==='playing'&&p.g?React.createElement(GAMES.find(x=>x.id===p.room.game).TvView,{room:p.room,g:p.g,exit:p.exit}):<TvLobby {...p}/>}
+function Player(p){return p.room&&p.room.status==='playing'&&p.g&&p.room.players.some(x=>x.id===p.me)?React.createElement(GAMES.find(x=>x.id===p.room.game).PlayerView,{room:p.room,player:p.room.players.find(x=>x.id===p.me),g:p.g,act:p.act}):<PlayerLobby {...p}/>}
+/* ===== FIN MINI-JEU ===== */
+const joinUrl=c=>{const l=location.href.split('#')[0],ok=/^https?:/.test(l)&&!/claude|usercontent|anthropic/.test(location.host);return (ok?l:'https://claude.ai/artifact/Xy1LdyUYTn4Mc9hBfxp2Nh')+'#join-'+c};
+
+function Avatar({id,size=64}){const a=AV.find(x=>x[0]===id)||AV[0];
+ return <div className="grid shrink-0 place-items-center rounded-full ring-2 ring-white/30" style={{width:size,height:size,fontSize:size*.52,background:`linear-gradient(135deg,${a[2]},${a[3]})`}}>{a[1]}</div>}
+function Logo({xl}){return <div className="flex items-center gap-3 select-none"><div className={`grid place-items-center rounded-2xl grad glow ${xl?'h-16 w-16 text-3xl':'h-10 w-10 text-xl'}`}>🎮</div><span className={`font-bold tracking-[.18em] ${xl?'text-3xl sm:text-5xl':'text-xl'}`}>GAME <span className="tg">ROOM</span></span></div>}
+function Btn({v='p',big,className='',...r}){const s={p:'grad text-white glow hover:-translate-y-0.5',s:'border border-white/15 bg-white/5 hover:bg-white/10',g:'text-slate-300 hover:bg-white/5'}[v];
+ return <button {...r} className={`rounded-2xl font-semibold transition active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed ${big?'px-8 py-5 text-xl':'px-6 py-3.5'} ${s} ${className}`}/>}
+function Qr({url,size=200}){const q=qrcode(0,'M');q.addData(url);q.make();
+ return <div className="inline-block rounded-3xl bg-white p-4 glowc" style={{width:size+32}} dangerouslySetInnerHTML={{__html:q.createSvgTag({scalable:true})}}/>}
+function Bg({children}){return <div className="relative min-h-screen overflow-hidden pb-24">
+ <div className="pointer-events-none absolute -left-40 -top-40 h-[32rem] w-[32rem] rounded-full bg-v/25 blur-[140px]"/>
+ <div className="pointer-events-none absolute -right-40 top-1/3 h-[30rem] w-[30rem] rounded-full bg-e/20 blur-[140px]"/>
+ <div className="pointer-events-none absolute -bottom-40 left-1/3 h-[26rem] w-[26rem] rounded-full bg-c/15 blur-[140px]"/>
+ <div className="relative z-10">{children}</div></div>}
+
+function Home({go}){return <main className="mx-auto flex min-h-[85vh] max-w-6xl flex-col items-center justify-center px-6 py-12 text-center">
+ <div className="fl"><Logo xl/></div>
+ <h1 className="mt-10 max-w-3xl text-3xl font-bold leading-tight sm:text-5xl">Des mini-jeux à partager, <span className="tg">une télé, vos téléphones.</span></h1>
+ <p className="mt-5 max-w-xl text-lg text-slate-400">Ouvrez un salon sur l’écran du salon, scannez, jouez. Aucune application à télécharger.</p>
+ <div className="mt-10 flex w-full max-w-md flex-col gap-4 sm:max-w-none sm:flex-row sm:justify-center">
+  <Btn big onClick={()=>go('create')}>Créer un salon</Btn><Btn big v="s" onClick={()=>go('join')}>Rejoindre un salon</Btn></div>
+ <div className="mt-16 grid w-full gap-5 md:grid-cols-3">
+ {[['📺','La TV est le plateau','Scores, règles et déroulement des parties sur le grand écran.'],['📱','Le smartphone est la manette','Chaque joueur rejoint avec un code ou un QR code. 4 à 8 joueurs.'],['⚡','Zéro installation','Tout fonctionne dans le navigateur, sur n’importe quel appareil.']].map(f=>
+  <div key={f[1]} className="card p-7 text-left transition hover:-translate-y-1 hover:glow"><div className="mb-4 text-4xl">{f[0]}</div><h3 className="text-xl font-semibold">{f[1]}</h3><p className="mt-2 text-slate-400">{f[2]}</p></div>)}</div></main>}
+
+function Create({room,make,go}){
+ useEffect(()=>{if(!room)make()},[]);
+ const [n,setN]=useState(5);
+ useEffect(()=>{if(!room)return;if(n<=0){go('tv');return}const t=setTimeout(()=>setN(n-1),1000);return()=>clearTimeout(t)},[room,n]);
+ return <main className="mx-auto flex min-h-[85vh] max-w-2xl flex-col items-center justify-center gap-8 px-6 py-12 text-center"><Logo/>
+ {room&&<div className="card pop flex w-full flex-col items-center gap-6 p-8">
+  <p className="text-sm uppercase tracking-[.3em] text-slate-400">Code du salon</p>
+  <p className="tg text-7xl font-bold tracking-[.2em] sm:text-8xl">{room.code}</p>
+  <Qr url={joinUrl(room.code)}/>
+  <p className="break-all rounded-xl bg-ink-900 px-4 py-2 text-sm text-c">{joinUrl(room.code)}</p>
+  <Btn big onClick={()=>go('tv')}>Ouvrir le lobby TV ({n})</Btn></div>}</main>}
+
+function Join({room,addPlayer,go,prefill,onlineCheck,onlineJoin}){
+ const [code,setCode]=useState(prefill||room?.code||'');const [ok,setOk]=useState(null);
+ const [nick,setNick]=useState('');const [av,setAv]=useState('fox');const [err,setErr]=useState('');
+ const check=c=>{if(room&&room.code===c){setOk(c);setErr('')}else{setErr('Recherche du salon…');onlineCheck(c).then(f=>{if(f){setOk(c);setErr('')}else setErr(`Aucun salon trouvé avec le code ${c}.`)})}};
+ useEffect(()=>{if(prefill&&prefill.length===4)check(prefill)},[]);
+ const join=async()=>{const e=(room&&room.code===ok)?addPlayer({nickname:nick.trim(),avatar:av}):await onlineJoin(ok,{nickname:nick.trim(),avatar:av});if(e)setErr(e)};
+ return <main className="mx-auto flex min-h-[85vh] max-w-md flex-col justify-center gap-6 px-5 py-10"><div className="self-center"><Logo/></div>
+ <div className="card pop p-6 sm:p-8">{!ok?<div className="flex flex-col gap-5"><h1 className="text-2xl font-bold">Rejoindre un salon</h1>
+  <input className="inp text-center text-4xl font-bold tracking-[.5em]" inputMode="numeric" maxLength={4} placeholder="0000" value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,''))}/>
+  <Btn disabled={code.length!==4} onClick={()=>check(code)}>Continuer</Btn></div>
+ :<div className="flex flex-col gap-5"><div><p className="text-sm text-slate-400">Salon <b className="text-c">{ok}</b></p><h1 className="text-2xl font-bold">Qui es-tu ?</h1></div>
+  <input className="inp" placeholder="Ton pseudo" maxLength={12} value={nick} onChange={e=>setNick(e.target.value)}/>
+  <div><p className="mb-3 text-sm text-slate-400">Choisis ton avatar</p><div className="grid grid-cols-4 gap-3">
+   {AV.map(a=><button key={a[0]} onClick={()=>setAv(a[0])} className={`grid place-items-center rounded-2xl p-2 ${av===a[0]?'bg-white/10 ring-2 ring-c glowc':''}`}><Avatar id={a[0]} size={52}/></button>)}</div></div>
+  <Btn disabled={nick.trim().length<2} onClick={join}>Rejoindre le lobby</Btn></div>}
+ {err&&<p className="mt-4 text-center text-rose-400">{err}</p>}</div></main>}
+
+const why=(g,n)=>n<g.minPlayers?'Min. '+g.minPlayers+' joueurs':n>g.maxPlayers?'Max. '+g.maxPlayers+' joueurs':g.even&&n%2?'Nombre pair requis':'';
+function GameSection({title,games,room,n,select}){return <div className="card p-8"><h2 className="mb-6 text-3xl font-bold">{title}</h2><div className="grid gap-4 sm:grid-cols-3">{games.map(g=>{const r=why(g,n);return <button key={g.id} onClick={()=>select(g.id)} className={`rounded-2xl border p-5 text-left transition ${room.game===g.id?'border-c bg-c/10 glowc':'border-white/10 bg-white/5'} ${r?'opacity-60':''}`}><div className="text-3xl">{g.icon}</div><div className="mt-2 text-lg font-semibold">{g.name}</div><div className="text-sm text-slate-400">{g.sub||(g.minPlayers+'-'+g.maxPlayers+' joueurs')}</div>{r&&<div className="mt-1 text-xs font-semibold text-amber-300">⚠ {r}</div>}</button>})}</div></div>}
+const FCOL=['#8b5cf6','#22d3ee','#f59e0b','#ec4899','#10b981','#3b82f6','#ef4444','#a3e635'];
+const hpc=h=>h>50?'#22c55e':h>25?'#eab308':'#ef4444';
+function makeFight(ps,teams){const t=teams&&ps.length>=4&&ps.length%2===0;
+ const units=t?[['Équipe Violette',ps.filter((_,i)=>i%2===0)],['Équipe Cyan',ps.filter((_,i)=>i%2===1)]].map(([name,m],i)=>({id:'u'+i,name,color:FCOL[i],members:m.map(p=>p.id),hp:100})):ps.map((p,i)=>({id:'u'+i,name:p.nickname,color:FCOL[i%8],members:[p.id],hp:100}));
+ return{units,teams:t,log:[],over:false,winner:null}}
+function fscore(game,g,id){let v=null;try{if(game.kind==='quiz')v=g.scores[id];else if(game.id==='6nimmt')v=-sum(g.piles[id]);else if(game.id==='skyjo')v=-g.scores[id];else if(game.id==='flip7')v=g.total[id];else if(game.id==='trio')v=g.trios[id].length+(g.win.includes(id)?5:0)}catch(e){}return typeof v==='number'&&!isNaN(v)?v:null}
+function applyFight(f,game,g){f=JSON.parse(JSON.stringify(f));
+ const sc=f.units.map(u=>{const v=u.members.map(id=>fscore(game,g,id)).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null});
+ const ok=sc.filter(x=>x!=null),best=Math.max(...ok),worst=Math.min(...ok),rows=[];
+ f.units.forEach((u,i)=>{if(sc[i]==null)return;let d=0;if(ok.length>1&&best>worst&&sc[i]<best)d=Math.round(10+30*(best-sc[i])/(best-worst));u.hp=Math.max(0,u.hp-d);rows.push({id:u.id,name:u.name,d,ko:u.hp===0})});
+ f.log=[{game:game.name,icon:game.icon,rows,tie:ok.length>1&&best===worst},...f.log].slice(0,3);
+ const alive=f.units.filter(u=>u.hp>0);if(alive.length<=1){f.over=true;f.winner=alive[0]?alive[0].id:null}
+ return f}
+function UnitBar({u,players,rev}){const av=u.members.map(id=>players.find(p=>p.id===id)).filter(Boolean);
+ return <div className='card p-4'><div className={`mb-3 flex items-center gap-3 ${rev?'flex-row-reverse text-right':''}`}><div className='flex -space-x-2'>{av.map(p=><Avatar key={p.id} id={p.avatar} size={44}/>)}</div><div className='min-w-0 flex-1'><p className='truncate text-xl font-bold' style={{color:u.color}}>{u.name}</p>{u.members.length>1&&<p className='truncate text-xs text-slate-400'>{av.map(p=>p.nickname).join(' · ')}</p>}</div><b className='text-2xl tabular-nums'>{u.hp}</b></div>
+  <div className={`flex h-6 overflow-hidden rounded-full border border-white/10 bg-ink-900 ${rev?'justify-end':''}`}><div className='h-full rounded-full transition-all duration-700' style={{width:u.hp+'%',background:hpc(u.hp)}}/></div></div>}
+function FightBars({fight,players}){const U=fight.units,l=fight.log[0];
+ return <div className='flex flex-col gap-4'>
+  {U.length===2?<div className='grid items-center gap-3 sm:grid-cols-[1fr_auto_1fr]'><UnitBar u={U[0]} players={players}/><div className='tg text-center text-3xl font-black'>VS</div><UnitBar u={U[1]} players={players} rev/></div>:<div className='grid gap-3 sm:grid-cols-2'>{U.map(u=><UnitBar key={u.id} u={u} players={players}/>)}</div>}
+  {l&&<div className='rounded-2xl bg-white/5 p-4'><p className='mb-2 font-semibold'>Dernier round : {l.icon} {l.game}</p>{l.tie?<p className='text-slate-300'>Égalité parfaite : personne ne perd de PV.</p>:<div className='flex flex-wrap gap-2'>{l.rows.map(r=><span key={r.id} className='rounded-full px-3 py-1 text-sm font-semibold' style={{background:r.d?'rgba(239,68,68,.2)':'rgba(34,197,94,.2)',color:r.d?'#fca5a5':'#86efac'}}>{r.name} {r.d?'−'+r.d+' PV':'intact'}{r.ko?' 💥 K.O.':''}</span>)}</div>}</div>}</div>}
+function ModePanel({room,n,patch}){const f=room.fight,fight=room.mode==='fight',canTeams=n>=4&&n%2===0,teams=room.teams!==false&&canTeams,w=f&&f.over&&f.units.find(u=>u.id===f.winner);
+ const Opt=({on,ic,t,s,k})=><button onClick={()=>patch(k)} className={`rounded-2xl border p-5 text-left transition ${on?'border-c bg-c/10 glowc':'border-white/10 bg-white/5'}`}><div className='text-3xl'>{ic}</div><div className='mt-2 text-lg font-semibold'>{t}</div><div className='text-sm text-slate-400'>{s}</div></button>;
+ return <div className='card p-8'><h2 className='mb-6 text-3xl font-bold'>Mode de jeu</h2>
+  <div className='grid gap-4 sm:grid-cols-2'><Opt on={!fight} ic='🎮' t='Jeu libre' s='Tu choisis les jeux comme tu veux' k={{mode:'free'}}/><Opt on={fight} ic='⚔️' t='Combat' s='Chaque jeu fait perdre des PV à l’adversaire (100 PV chacun)' k={{mode:'fight'}}/></div>
+  {fight&&<div className='mt-6 flex flex-col gap-5'>
+   {(!f||f.over)&&<>{w&&<div className='pop rounded-2xl bg-c/10 p-5 text-center text-2xl font-bold'>🏆 <span className='tg'>{w.name}</span> remporte le combat !</div>}
+    {canTeams?<div className='grid gap-4 sm:grid-cols-2'><Opt on={teams} ic='👥' t='Équipes' s={`2 équipes de ${n/2}`} k={{teams:true}}/><Opt on={!teams} ic='🧍' t='Chacun pour soi' s='Tous contre tous' k={{teams:false}}/></div>:<p className='text-sm text-slate-400'>{n%2?'Nombre de joueurs impair : chacun pour soi.':'Équipes à partir de 4 joueurs.'}</p>}
+    <Btn disabled={n<2} onClick={()=>patch({fight:makeFight(room.players,teams)})}>{f?'⚔️ Nouveau combat':'⚔️ Démarrer le combat'}</Btn>{n<2&&<p className='text-sm text-slate-400'>Il faut au moins 2 joueurs.</p>}</>}
+   {f&&<FightBars fight={f} players={room.players}/>}
+   {f&&!f.over&&<Btn v='g' onClick={()=>patch({fight:null})}>Abandonner le combat</Btn>}</div>}</div>}
+function FightMini({fight,me}){const u=fight.units.find(x=>x.members.includes(me));if(!u)return null;
+ return <div className='card p-4'><div className='mb-2 flex items-center justify-between text-sm'><b style={{color:u.color}}>⚔️ {u.name}</b><b>{u.hp} PV</b></div><div className='h-4 overflow-hidden rounded-full bg-ink-900'><div className='h-full rounded-full transition-all duration-700' style={{width:u.hp+'%',background:hpc(u.hp)}}/></div>{fight.over&&<p className='mt-2 text-center font-semibold'>{fight.winner===u.id?'🏆 Victoire !':'💀 K.O.'}</p>}</div>}
+let QB_PATH=[];
+function QuizBrowser({room,n,select}){const [p,setP0]=useState(QB_PATH),setP=x=>{QB_PATH=x;setP0(x)};
+ const qs=GAMES.filter(g=>g.kind==='quiz'),cnt=(c,s)=>qs.filter(g=>g.cat===c&&(!s||g.sc===s)).length,subs=c=>[...new Set(qs.filter(g=>g.cat===c).map(g=>g.sc))];
+ const CAT=[['sport','⚽','Sport'],['music','🎵','Musique']],ico=(c,s)=>c==='music'?'🎤':s==='Tennis'?'🎾':'⚽',cat=CAT.find(c=>c[0]===p[0]);
+ const Tile=({ic,t,s,on})=><button onClick={on} className='rounded-2xl border border-white/10 bg-white/5 p-5 text-left transition hover:-translate-y-1 hover:border-c'><div className='text-4xl'>{ic}</div><div className='mt-2 text-xl font-semibold'>{t}</div><div className='text-sm text-slate-400'>{s}</div></button>;
+ const crumbs=[['🧩 Quiz',[]],...(cat?[[cat[2],[p[0]]]]:[]),...(p[1]?[[p[1],p]]:[])];
+ return <div className='card p-8'><div className='mb-6 flex flex-wrap items-center gap-2 text-3xl font-bold'>{crumbs.map(([l,path],i)=><React.Fragment key={i}>{i>0&&<span className='text-slate-500'>›</span>}<button disabled={i===crumbs.length-1} onClick={()=>setP(path)} className={i===crumbs.length-1?'':'text-c hover:underline'}>{l}</button></React.Fragment>)}</div>
+ {!p.length&&<div className='grid gap-4 sm:grid-cols-2'>{CAT.map(c=><Tile key={c[0]} ic={c[1]} t={c[2]} s={cnt(c[0])+' quiz'} on={()=>setP([c[0]])}/>)}</div>}
+ {p.length===1&&<div className='grid gap-4 sm:grid-cols-3'>{subs(p[0]).map(s=><Tile key={s} ic={ico(p[0],s)} t={s} s={cnt(p[0],s)+' quiz'} on={()=>setP([p[0],s])}/>)}</div>}
+ {p.length===2&&<div className='grid gap-4 sm:grid-cols-3'>{qs.filter(g=>g.cat===p[0]&&g.sc===p[1]).map(g=>{const r=why(g,n);return <button key={g.id} onClick={()=>select(g.id)} className={`rounded-2xl border p-5 text-left transition ${room.game===g.id?'border-c bg-c/10 glowc':'border-white/10 bg-white/5'} ${r?'opacity-60':''}`}><div className='text-3xl'>{g.icon}</div><div className='mt-2 text-lg font-semibold'>{g.name}</div><div className='text-sm text-slate-400'>{g.sub}</div>{r&&<div className='mt-1 text-xs font-semibold text-amber-300'>⚠ {r}</div>}</button>})}</div>}</div>}
+function TvLobby({room,start,select,addBots,patch}){
+ if(!room)return <p className="p-10 text-center text-slate-400">Crée d’abord un salon depuis l’accueil.</p>;
+ const n=room.players.length,gm=GAMES.find(x=>x.id===room.game),mn=gm?gm.minPlayers:MIN,can=n>=mn&&n<=(gm?gm.maxPlayers:MAX)&&!(gm&&gm.even&&n%2)&&room.game&&(room.mode!=='fight'||(room.fight&&!room.fight.over));
+ const hint=n<mn?`Il faut au moins ${mn} joueurs`:n>(gm?gm.maxPlayers:MAX)?'Trop de joueurs pour ce jeu':gm&&gm.even&&n%2?'Ce jeu demande un nombre pair de joueurs':!room.game?'Sélectionne un mini-jeu':room.mode==='fight'&&!room.fight?'Démarre d’abord le combat':room.mode==='fight'&&room.fight.over?'Combat terminé : lance un nouveau combat':'';
+ return <main className="mx-auto grid max-w-[1600px] gap-8 p-6 lg:grid-cols-[26rem_1fr] lg:p-10">
+ <aside className="card pop flex flex-col items-center gap-6 p-8 text-center"><Logo/>
+  <div><p className="text-sm uppercase tracking-[.3em] text-slate-400">Code du salon</p><p className="tg text-8xl font-bold tracking-[.15em]">{room.code}</p></div>
+  <Qr url={joinUrl(room.code)} size={220}/><p className="break-all text-sm text-c">{joinUrl(room.code)}</p></aside>
+ <section className="flex flex-col gap-8">
+  <div className="card p-8"><div className="mb-6 flex items-center justify-between"><h2 className="text-3xl font-bold">Joueurs</h2><span className="rounded-full bg-v/20 px-5 py-2 text-xl font-semibold text-c">{n} / {MAX}</span></div>
+   <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">{Array.from({length:MAX},(_,i)=>{const p=room.players[i];return p?
+    <div key={p.id} className="pop flex flex-col items-center gap-2 rounded-2xl border border-white/10 bg-white/5 p-4"><Avatar id={p.avatar} size={72}/><span className="max-w-full truncate text-lg font-semibold">{p.nickname}</span></div>
+    :<div key={i} className="grid min-h-[8.5rem] place-items-center rounded-2xl border border-dashed border-white/10 text-slate-600">En attente…</div>})}</div></div>
+  <ModePanel room={room} n={n} patch={patch}/>
+  <GameSection title="🎲 Jeux de société" games={GAMES.filter(g=>g.kind!=='quiz'&&(room.mode!=='fight'||(g.id!=='themind'&&g.id!=='codenames')))} room={room} n={n} select={select}/>
+  <QuizBrowser room={room} n={n} select={select}/>
+  <div className="flex flex-col items-center gap-3"><Btn big disabled={!can} onClick={start} className="w-full max-w-md">Lancer la partie</Btn>{hint&&<p className="text-slate-400">{hint}</p>}<div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-2"><span>🤖 Robots (test)</span><button className="h-10 w-10 rounded-xl bg-white/10 text-xl active:scale-95" onClick={()=>addBots(-1)}>−</button><b className="w-6 text-center text-xl text-c">{room.players.filter(p=>p.bot).length}</b><button className="h-10 w-10 rounded-xl bg-white/10 text-xl active:scale-95 disabled:opacity-40" disabled={n>=MAX} onClick={()=>addBots(1)}>+</button></div><p className="text-xs text-slate-500">Bouton réservé à l’hôte (celui qui a créé le salon)</p></div>
+ </section></main>}
+
+function PlayerLobby({room,me,leave}){
+ const p=room?.players.find(x=>x.id===me);
+ if(!p)return <p className="p-10 text-center text-slate-400">Rejoins d’abord un salon via « Rejoindre un salon ».</p>;
+ return <main className="mx-auto flex min-h-[85vh] max-w-md flex-col gap-5 px-5 py-6">
+ <header className="flex items-center justify-between"><Logo/><span className="rounded-full bg-white/5 px-3 py-1 text-sm text-slate-300">Salon {room.code}</span></header>
+ <div className="card pop flex items-center gap-4 p-5"><Avatar id={p.avatar} size={72}/><div className="min-w-0 flex-1"><p className="truncate text-2xl font-bold">{p.nickname}</p>
+  <p className="flex items-center gap-2 text-sm text-emerald-400"><span className="h-2.5 w-2.5 animate-pulse rounded-full bg-emerald-400"/>Connecté</p></div></div>
+ {room.fight&&<FightMini fight={room.fight} me={me}/>}<div className="card grid flex-1 place-items-center p-8 text-center"><div><div className="fl mb-4 text-5xl">⏳</div><p className="text-xl font-semibold">En attente du lancement</p>
+  <p className="mt-2 text-slate-400">{room.players.length} joueur{room.players.length>1?'s':''} dans le salon. Regarde l’écran de la télé !</p></div></div>
+ <div className="grid place-items-center rounded-3xl border border-dashed border-white/15 p-5 text-sm text-slate-500">🧩 Zone réservée à l’interface du mini-jeu</div>
+ <Btn v="g" onClick={leave}>Quitter le salon</Btn></main>}
+
+function App(){
+ const h=location.hash.startsWith('#join-')?location.hash.slice(6):'';
+ const [screen,setScreen]=useState(h?'join':'home');
+ const [room,setRoom]=useState(null);const [me,setMe]=useState(null);const [g,setG]=useState(null);
+ const [host,setHost]=useState(false),[remote,setRemote]=useState(null),[netS,setNetS]=useState('');
+ const roomRef=useRef(null),gRef=useRef(null),hdl=useRef(null),netRef=useRef({}),pend=useRef(null),wait=useRef(null);
+ roomRef.current=room;gRef.current=g;
+ const sbf=(path,opt={})=>fetch(SB_URL+'/rest/v1/'+path,{...opt,headers:{apikey:SB_KEY,Authorization:'Bearer '+SB_KEY,'Content-Type':'application/json',...(opt.method==='POST'?{Prefer:'return=minimal'}:{}),...(opt.headers||{})}});
+ const open=(code,role)=>new Promise((res,rej)=>{const n=netRef.current;if(n.code===code&&n.role===role&&n.ok)return res();(n.timers||[]).forEach(clearInterval);
+  sbf('msgs?select=id&code=eq.'+code+'&order=id.desc&limit=1').then(r=>{if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(a=>{
+   const st={code,role,ok:true,last:a.length?a[0].id:0,ts:'',timers:[]};netRef.current=st;
+   const pollMsgs=()=>sbf('msgs?select=id,payload&code=eq.'+code+'&id=gt.'+st.last+'&order=id.asc&limit=100').then(r=>r.json()).then(rows=>{if(netRef.current!==st||!Array.isArray(rows))return;rows.forEach(x=>{st.last=Math.max(st.last,x.id);hdl.current&&hdl.current(x.payload)})}).catch(()=>{});
+   st.timers.push(setInterval(pollMsgs,role==='host'?500:900));
+   if(role==='guest'){const pollState=()=>sbf('rooms?select=state,updated_at&code=eq.'+code).then(r=>r.json()).then(rows=>{if(netRef.current!==st||!Array.isArray(rows)||!rows[0]||rows[0].updated_at===st.ts)return;st.ts=rows[0].updated_at;hdl.current&&hdl.current({t:'state',room:rows[0].state.room,g:rows[0].state.g})}).catch(()=>{});st.timers.push(setInterval(pollState,800))}
+   res()}).catch(e=>rej(String(e.message||e)))});
+ const send=p=>{const st=netRef.current;if(!st.ok)return;
+  if(p.t==='state'){st.pending={room:p.room,g:p.g};if(st.busy)return;const go=()=>{const v=st.pending;st.pending=null;if(!v){st.busy=false;return}st.busy=true;sbf('rooms?on_conflict=code',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({code:st.code,state:v,updated_at:new Date().toISOString()})}).catch(()=>{}).then(go)};go()}
+  else sbf('msgs',{method:'POST',body:JSON.stringify({code:st.code,payload:p})}).catch(()=>{})};
+ const onlineCheck=code=>open(code,'guest').then(()=>sbf('rooms?select=code&code=eq.'+code)).then(r=>r.json()).then(a=>Array.isArray(a)&&a.length>0).catch(()=>false);
+ const onlineJoin=(code,p)=>open(code,'guest').then(()=>new Promise(res=>{const id=Math.random().toString(36).slice(2);pend.current={id,res};send({t:'join',p:{id,...p}});setTimeout(()=>{if(pend.current&&pend.current.id===id){pend.current=null;res('Le salon ne répond pas')}},6000)})).catch(e=>'Connexion impossible : '+e);
+ const make=()=>{setHost(true);setRoom({code:String(Math.floor(Math.random()*10000)).padStart(4,'0'),players:[],game:null,status:'lobby'})};
+ const addPlayer=({nickname,avatar})=>{
+  if(room.players.length>=MAX)return'Le salon est complet';
+  if(room.players.some(p=>p.nickname.toLowerCase()===nickname.toLowerCase()))return'Ce pseudo est déjà pris';
+  const id=Math.random().toString(36).slice(2);setRoom({...room,players:[...room.players,{id,nickname,avatar}]});setMe(id);setScreen('player')};
+ const leave=()=>{if(remote){send({t:'leave',id:me});setRemote(null);setRoom(null);setG(null);setMe(null);setScreen('home');return}setRoom({...room,players:room.players.filter(p=>p.id!==me)});setMe(null);setScreen('home')};
+ const G=GAMES.find(x=>room&&x.id===room.game)||S6;
+ const start=()=>{setG(G.init(room.players));setRoom({...room,status:'playing'})};
+ const exit=()=>{let fight=room.fight;if(room.mode==='fight'&&fight&&!fight.over&&g)fight=applyFight(fight,G,g);setG(null);setRoom({...room,fight,status:'lobby'})};
+ const act=a=>{if(remote){send({t:'act',a});return}setG(x=>G.act(x,a,room.players))};
+ const addBots=(d=1)=>{const cur=room.players;if(d<0){const i=cur.map(p=>!!p.bot).lastIndexOf(true);if(i>=0)setRoom({...room,players:cur.filter((_,k)=>k!==i)});return}const add=[['Robot Alpha','robot'],['Robot Beta','alien'],['Robot Gamma','octopus'],['Robot Delta','rocket'],['Robot Epsilon','dragon'],['Robot Zeta','ghost'],['Robot Eta','panda']].filter(n=>!cur.some(p=>p.nickname===n[0])).slice(0,Math.min(1,MAX-cur.length)).map(n=>({id:'bot-'+n[1],nickname:n[0],avatar:n[1],bot:true}));setRoom({...room,players:[...cur,...add]})};
+ useEffect(()=>{if(!g||remote)return;let t;
+  const a=G.auto(g,room.players);if(a)t=setTimeout(()=>setG(a.next),a.delay);
+  
+  return()=>clearTimeout(t)},[g,room]);
+ hdl.current=m=>{const r=roomRef.current;
+  if(host){if(!r)return;
+   if(m.t==='hello')send({t:'state',room:r,g:gRef.current});
+   else if(m.t==='join'){const p=m.p;if(!r.players.some(x=>x.id===p.id)){let e='';if(r.players.length>=MAX)e='Le salon est complet';else if(r.players.some(x=>x.nickname.toLowerCase()===p.nickname.toLowerCase()))e='Ce pseudo est déjà pris';else if(r.status==='playing')e='Une partie est en cours';
+    if(e)send({t:'err',id:p.id,msg:e});else setRoom(c=>c.players.some(x=>x.id===p.id)?c:{...c,players:[...c.players,{id:p.id,nickname:p.nickname,avatar:p.avatar}]})}}
+   else if(m.t==='act'){const gm=GAMES.find(x=>x.id===r.game);if(gm&&gRef.current)setG(x=>x&&gm.act(x,m.a,roomRef.current.players))}
+   else if(m.t==='leave')setRoom(c=>({...c,players:c.players.filter(p=>p.id!==m.id)}));
+  }else{
+   if(m.t==='err'&&pend.current&&pend.current.id===m.id){pend.current.res(m.msg);pend.current=null}
+   else if(m.t==='state'&&m.room){if(wait.current){wait.current(true);wait.current=null}
+    if(pend.current&&m.room.players.some(p=>p.id===pend.current.id)){const id=pend.current.id;pend.current.res(null);pend.current=null;setRemote({code:m.room.code});setRoom(m.room);setG(m.g);setMe(id);setScreen('player')}
+    else if(remote){setRoom(m.room);setG(m.g)}}}};
+ useEffect(()=>{if(host&&room&&room.code){setNetS('connexion');open(room.code,'host').then(()=>setNetS('ok')).catch(e=>setNetS('err:'+e))}},[host,room&&room.code]);
+ useEffect(()=>{if(host&&netS==='ok')send({t:'state',room,g})},[room,g,netS]);
+ const nav=[['home','Accueil'],['tv','Vue TV'],['join','Rejoindre'],['player','Vue joueur']];
+ return <Bg>
+  {host&&screen!=='home'&&<div className='fixed right-3 top-3 z-50 rounded-full bg-black/60 px-3 py-1 text-xs'>{netS==='ok'?'🟢 En ligne':netS.startsWith('err')?'🔴 Hors ligne ('+netS.slice(4)+')':'🟡 Connexion…'}</div>}
+  {screen==='home'&&<Home go={setScreen}/>}
+  {screen==='create'&&<Create room={room} make={make} go={setScreen}/>}
+  {screen==='join'&&<Join room={room} addPlayer={addPlayer} go={setScreen} prefill={h} onlineCheck={onlineCheck} onlineJoin={onlineJoin}/>}
+  {screen==='tv'&&<Tv room={room} g={g} start={start} exit={exit} addBots={addBots} select={id=>setRoom({...room,game:id})} patch={p=>setRoom({...room,...p})}/>}
+  {screen==='player'&&<Player room={room} me={me} leave={leave} g={g} act={act}/>}
+  <nav className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3" style={{paddingBottom:'max(env(safe-area-inset-bottom,0px),12px)'}}>
+   <div className="flex gap-1 rounded-2xl border border-white/10 bg-ink-800/90 p-1.5 backdrop-blur-xl">
+    <span className="grid place-items-center px-2 text-xs text-slate-500">Aperçu</span>
+    {nav.map(([k,l])=><button key={k} onClick={()=>setScreen(k)} className={`rounded-xl px-3 py-2 text-sm font-medium ${screen===k?'grad text-white':'text-slate-300'}`}>{l}</button>)}</div></nav>
+ </Bg>}
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
